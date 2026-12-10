@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ case.name|default:"New API Test Case" }} · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title=case.name|default:"New API Test Case" subtitle="Binds an ACTIVE registry endpoint to an approved execution. Payload comes from the registry entry." %}
+<div class="card shadow-sm"><div class="card-body">
+<form method="post" class="js-loading-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-md-6"><label for="id_name" class="form-label">Case name <span class="text-danger">*</span></label>{{ form.name }}{{ form.name.errors }}</div>
+    <div class="col-md-6"><label for="id_environment" class="form-label">Environment <span class="text-danger">*</span></label>{{ form.environment }}{{ form.environment.errors }}</div>
+    <div class="col-md-6"><label for="id_endpoint" class="form-label">Endpoint (registry) <span class="text-danger">*</span></label>{{ form.endpoint }}{{ form.endpoint.errors }}<div class="form-text">Only active endpoints can be bound (enforced server-side).</div></div>
+    <div class="col-md-6"><label for="id_test_user" class="form-label">Test user identity</label>{{ form.test_user }}{{ form.test_user.errors }}<div class="form-text">{{ form.test_user.help_text }}</div></div>
+    <div class="col-md-3"><label for="id_expected_status" class="form-label">Expected status</label>{{ form.expected_status }}{{ form.expected_status.errors }}</div>
+    <div class="col-md-3"><label for="id_timeout_seconds" class="form-label">Timeout (s)</label>{{ form.timeout_seconds }}{{ form.timeout_seconds.errors }}</div>
+    <div class="col-md-2 d-flex align-items-end pb-2"><div class="form-check">{{ form.is_active }} <label class="form-check-label" for="id_is_active">Active</label></div></div>
+    <div class="col-12"><label for="id_description" class="form-label">Description</label>{{ form.description }}{{ form.description.errors }}</div>
+  </div>
+  <div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-save"></i> Save Test Case</button>
+    <a href="{% url 'api-test-case-list' %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+</div></div>
+{% endblock %}

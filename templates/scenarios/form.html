@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}New Scenario · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="New Scenario" subtitle="Save the scenario, then add steps in the builder." %}
+<div class="card shadow-sm"><div class="card-body">
+<form method="post" class="js-loading-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-md-6"><label for="id_name" class="form-label">Name <span class="text-danger">*</span></label>{{ form.name }}{{ form.name.errors }}</div>
+    <div class="col-md-6"><label for="id_environment" class="form-label">Environment</label>{{ form.environment }}{{ form.environment.errors }}<div class="form-text">Blank = chosen at execution time</div></div>
+    <div class="col-md-4"><label for="id_module" class="form-label">Module</label>{{ form.module }}{{ form.module.errors }}</div>
+    <div class="col-md-4"><label for="id_execution_type" class="form-label">Execution type</label>{{ form.execution_type }}{{ form.execution_type.errors }}</div>
+    <div class="col-md-4 d-flex align-items-end pb-2"><div class="form-check">{{ form.is_active }} <label class="form-check-label" for="id_is_active">Active</label></div></div>
+    <div class="col-12"><label for="id_description" class="form-label">Description</label>{{ form.description }}{{ form.description.errors }}</div>
+  </div>
+  <div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-save"></i> Save &amp; Open Builder</button>
+    <a href="{% url 'scenario-list' %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+</div></div>
+{% endblock %}

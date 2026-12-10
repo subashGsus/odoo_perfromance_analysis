@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Compare Executions · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="Compare Executions" subtitle="Deltas are computed vs the earliest selected execution (baseline) — e.g. 20 vs 50 vs 100 vs 200 VU runs." %}
+<div class="card shadow-sm"><div class="card-body">
+<form method="post" class="js-loading-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="mb-3"><label class="form-label">Executions to compare <span class="text-danger">*</span></label>
+    <div class="border rounded p-2" style="max-height:300px; overflow-y:auto;">
+      {% for choice in form.executions %}<div class="form-check">{{ choice.tag }} <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label></div>
+      {% empty %}<span class="text-muted small">No executions yet.</span>{% endfor %}
+    </div>{{ form.executions.errors }}<div class="form-text">{{ form.executions.help_text }}</div></div>
+  <div class="row g-3">
+    <div class="col-md-3"><label for="id_format" class="form-label">Format</label>{{ form.format }}{{ form.format.errors }}</div>
+    <div class="col-md-6"><label for="id_title" class="form-label">Title (optional)</label>{{ form.title }}{{ form.title.errors }}</div>
+  </div>
+  <div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-arrow-left-right"></i> Generate Comparison</button>
+    <a href="{% url 'reports-list' %}" class="btn btn-outline-secondary">Back to reports</a>
+  </div>
+</form>
+</div></div>
+{% endblock %}

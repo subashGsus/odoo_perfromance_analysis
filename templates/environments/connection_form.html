@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ connection|yesno:"Edit Connection,New Connection" }} · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title=connection.name|default:"New Connection" subtitle="Probe identity is used by Connection Test to prove REAL authentication. Password is stored encrypted and shown masked only." %}
+<div class="card shadow-sm"><div class="card-body">
+<form method="post" class="js-loading-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-md-6"><label for="id_name" class="form-label">Connection name <span class="text-danger">*</span></label>{{ form.name }}{{ form.name.errors }}</div>
+    <div class="col-md-6"><label for="id_auth_type" class="form-label">Authentication type</label>{{ form.auth_type }}{{ form.auth_type.errors }}<div class="form-text">HRMS virtual employees = Custom Employee API. Manufacturing real users = Web Login.</div></div>
+    <div class="col-md-6"><label for="id_base_url" class="form-label">Base URL override</label>{{ form.base_url }}{{ form.base_url.errors }}</div>
+    <div class="col-md-6"><label for="id_probe_username" class="form-label">Probe username / employee_code</label>{{ form.probe_username }}{{ form.probe_username.errors }}<div class="form-text">e.g. ANM001 for HRMS token auth, or an Odoo login for web auth.</div></div>
+    <div class="col-md-6"><label for="id_credential" class="form-label">Probe password / API key</label>{{ form.credential }}{{ form.credential.errors }}<div class="form-text">{{ form.credential.help_text }}</div></div>
+    <div class="col-md-3"><label for="id_timeout_seconds" class="form-label">Timeout (seconds)</label>{{ form.timeout_seconds }}{{ form.timeout_seconds.errors }}</div>
+    <div class="col-md-3 d-flex align-items-end gap-3 pb-1">
+      <div class="form-check">{{ form.verify_tls }} <label class="form-check-label" for="id_verify_tls">Verify TLS</label></div>
+      <div class="form-check">{{ form.is_default }} <label class="form-check-label" for="id_is_default">Default</label></div>
+      <div class="form-check">{{ form.is_active }} <label class="form-check-label" for="id_is_active">Active</label></div>
+    </div>
+    <div class="col-12"><label for="id_notes" class="form-label">Notes</label>{{ form.notes }}{{ form.notes.errors }}</div>
+  </div>
+  <div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-save"></i> Save Connection</button>
+    <a href="{% url 'environment-detail' environment.pk %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+</div></div>
+{% endblock %}

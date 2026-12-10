@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Discovery · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="API Discovery" subtitle="Discovered endpoints are created INACTIVE drafts for review — they cannot execute until activated and bound to a test case/scenario." %}
+
+{% if scan_result %}
+<div class="alert alert-success shadow-sm">Discovery finished: found {{ scan_result.found }}, created {{ scan_result.created }}, updated {{ scan_result.updated }}.
+<a href="{% url 'api-registry-list' %}">Review in registry</a></div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+    <h2 class="h6"><i class="bi bi-radar"></i> Static scan (@http.route)</h2>
+    <form method="post" action="{% url 'api-registry-discovery' %}" class="js-loading-form" novalidate>
+      {% csrf_token %}
+      <div class="mb-3"><label for="id_path" class="form-label">{{ scan_form.path.label }}</label>{{ scan_form.path }}{{ scan_form.path.errors }}<div class="form-text">{{ scan_form.path.help_text }}</div></div>
+      <div class="mb-3"><label for="id_environment" class="form-label">Environment</label>{{ scan_form.environment }}{{ scan_form.environment.errors }}</div>
+      <button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-search"></i> Scan Directory</button>
+    </form>
+  </div></div></div>
+
+  <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+    <h2 class="h6"><i class="bi bi-filetype-json"></i> OpenAPI import</h2>
+    <form method="post" action="{% url 'api-registry-discovery-openapi-page' %}" enctype="multipart/form-data" class="js-loading-form" novalidate>
+      {% csrf_token %}
+      <div class="mb-3"><label for="id_file" class="form-label">{{ openapi_form.file.label }}</label>{{ openapi_form.file }}{{ openapi_form.file.errors }}</div>
+      <div class="mb-3"><label for="id_environment" class="form-label">Environment</label>{{ openapi_form.environment }}{{ openapi_form.environment.errors }}</div>
+      <button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-upload"></i> Import OpenAPI JSON</button>
+    </form>
+  </div></div></div>
+</div>
+
+<div class="alert alert-light border mt-3 small mb-0">
+  Manual create is on the registry page (<strong>New Endpoint</strong>). The HRMS catalog (24 verified routes) is seeded by
+  <code>python manage.py seed_hrms_apis</code>.
+</div>
+{% endblock %}

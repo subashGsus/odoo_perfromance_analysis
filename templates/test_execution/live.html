@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Live Monitor · Odoo Performance Platform{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div><h1 class="h4 mb-1">Live Monitor</h1>
+  <p class="text-muted mb-0">Polling measured 5s-bucket metrics every 3s. Nothing here is estimated — Odoo server internals are not shown (not measured).</p></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'execution-detail' execution.pk %}">Detail</a>
+    <a class="btn btn-outline-primary" href="{% url 'execution-results' execution.pk %}">Results</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Status</div><div class="h5" id="mStatus">–</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Spawned / planned</div><div class="h5"><span id="mSpawned">–</span> / <span id="mPlanned">–</span></div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Authenticated</div><div class="h5" id="mAuth">–</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Login success / fail</div><div class="h5"><span id="mLoginOk">–</span> / <span id="mLoginFail">–</span></div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Requests</div><div class="h5" id="mRequests">–</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Errors</div><div class="h5" id="mErrors">–</div></div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card shadow-sm"><div class="card-header bg-white">Virtual users (spawned vs authenticated)</div><div class="card-body"><canvas id="chartVu" height="140"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="card shadow-sm"><div class="card-header bg-white">Requests / sec (measured, 5s buckets)</div><div class="card-body"><canvas id="chartRps" height="140"></canvas></div></div></div>
+  <div class="col-lg-4"><div class="card shadow-sm"><div class="card-header bg-white">Avg response time (ms)</div><div class="card-body"><canvas id="chartLatency" height="160"></canvas></div></div></div>
+  <div class="col-lg-4"><div class="card shadow-sm"><div class="card-header bg-white">Error rate %</div><div class="card-body"><canvas id="chartErrors" height="160"></canvas></div></div></div>
+  <div class="col-lg-4"><div class="card shadow-sm"><div class="card-header bg-white">Runner host CPU % (our host only)</div><div class="card-body"><canvas id="chartCpu" height="160"></canvas><p class="small text-muted mb-0 mt-1" id="runnerNote">Runner CPU ≠ Odoo server CPU. Odoo internals are not measurable from here.</p></div></div></div>
+</div>
+<div id="liveEmpty" class="alert alert-info mt-3 d-none">No metric buckets yet — once Locust spawns users, charts populate from measured events.</div>
+
+<div class="card shadow-sm mt-3"><div class="card-header bg-white d-flex justify-content-between align-items-center">
+  <span><i class="bi bi-terminal"></i> Execution Log (live)</span>
+  <span class="badge bg-secondary" id="liveLogStatus">polling…</span>
+</div><div class="card-body" id="liveLogs" style="max-height:300px; overflow-y:auto;">
+  <p class="text-muted small mb-0">Waiting for log lines…</p>
+</div></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var charts = {};
+  function makeChart(id, label, color) {
+    var ctx = document.getElementById(id);
+    if (!ctx || !window.Chart) return null;
+    return new Chart(ctx, {type: "line", data: {labels: [], datasets: [{label: label, data: [], borderColor: color, backgroundColor: color, tension: 0.25, pointRadius: 0}]},
+      options: {responsive: true, scales: {x: {ticks: {maxTicksLimit: 8}}, y: {beginAtZero: true}}}});
+  }
+  charts.vu = makeChart("chartVu", "Spawned", "#1b6ac9");
+  charts.rps = makeChart("chartRps", "RPS", "#198754");
+  charts.latency = makeChart("chartLatency", "Avg ms", "#fd7e14");
+  charts.errors = makeChart("chartErrors", "Error %", "#dc3545");
+  charts.cpu = makeChart("chartCpu", "Runner CPU %", "#6f42c1");
+  if (charts.vu) {
+    charts.vu.data.datasets.push({label: "Authenticated", data: [], borderColor: "#0dcaf0", tension: 0.25, pointRadius: 0});
+  }
+  function setSeries(chart, labels, values) {
+    if (!chart) return;
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = values;
+    chart.update("none");
+  }
+  function poll() {
+    fetch("/api/monitoring/executions/{{ execution.pk }}/live/", {credentials: "same-origin", headers: {"Accept": "application/json"}})
+      .then(function (r) { return r.json(); })
+      .then(function (payload) {
+        var d = payload.data || {};
+        if (!d.execution_id) return;
+        var set = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
+        set("mStatus", d.status);
+        set("mSpawned", d.spawned_users); set("mPlanned", d.planned_users);
+        set("mAuth", d.authenticated_users);
+        set("mLoginOk", d.login_success); set("mLoginFail", d.login_failures);
+        set("mRequests", d.total_requests); set("mErrors", d.total_errors);
+        var series = d.series || [];
+        document.getElementById("liveEmpty").classList.toggle("d-none", series.length > 0);
+        var labels = series.map(function (p) { return p.bucket_start.slice(11, 19); });
+        var authSeries = [];
+        var cumAuth = 0;
+        series.forEach(function (p) { cumAuth += (p.login_success || 0); authSeries.push(cumAuth); });
+        setSeries(charts.rps, labels, series.map(function (p) { return p.rps; }));
+        setSeries(charts.latency, labels, series.map(function (p) { return p.avg_ms; }));
+        setSeries(charts.errors, labels, series.map(function (p) { return p.error_rate; }));
+        if (charts.vu) {
+          charts.vu.data.labels = labels;
+          charts.vu.data.datasets[0].data = series.map(function () { return d.spawned_users; });
+          charts.vu.data.datasets[1].data = authSeries;
+          charts.vu.update("none");
+        }
+        var logsBox = document.getElementById("liveLogs");
+        if (logsBox && d.logs) {
+          logsBox.innerHTML = "";
+          if (!d.logs.length) {
+            var empty = document.createElement("p");
+            empty.className = "text-muted small mb-0";
+            empty.textContent = "No log lines yet.";
+            logsBox.appendChild(empty);
+          }
+          d.logs.slice().reverse().forEach(function (log) {
+            var row = document.createElement("div");
+            row.className = "small mb-1";
+            var time = document.createElement("span");
+            time.className = "text-muted";
+            time.textContent = (log.created_at || "").slice(11, 19) + " ";
+            var badge = document.createElement("span");
+            badge.className = "badge " + (log.level === "error" ? "bg-danger" : log.level === "warning" ? "bg-warning text-dark" : "bg-light text-dark border");
+            badge.textContent = log.level;
+            var msg = document.createElement("span");
+            msg.textContent = " " + log.message;
+            row.appendChild(time); row.appendChild(badge); row.appendChild(msg);
+            logsBox.appendChild(row);
+          });
+          var logStatus = document.getElementById("liveLogStatus");
+          if (logStatus) logStatus.textContent = d.status;
+        }
+        var runner = (d.runner && d.runner.series) || [];
+        setSeries(charts.cpu, runner.map(function (p) { return p.bucket_start.slice(11, 19); }),
+                  runner.map(function (p) { return p.cpu_percent; }));
+        if (["completed", "completed_with_warnings", "failed", "cancelled", "draft"].indexOf(d.status) !== -1) {
+          clearInterval(timer);
+        }
+      })
+      .catch(function () {});
+  }
+  poll();
+  var timer = setInterval(poll, 3000);
+})();
+</script>
+{% endblock %}

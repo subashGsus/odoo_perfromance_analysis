@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Issues · Odoo Performance Platform{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div><h1 class="h4 mb-1">Bottleneck Analysis</h1>
+  <p class="text-muted mb-0">Execution {{ execution.pk|stringformat:'s'|slice:':8' }} · {{ execution.config_snapshot.scenario_name|default:"—" }} ·
+  {{ execution.config_snapshot.environment_name }} · {{ execution.planned_users }} planned VU · {{ execution.total_requests }} requests</p></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'execution-results' execution.pk %}">Results</a>
+    {% if can_analyze %}<button type="button" class="btn btn-primary" id="analyzeBtn"><i class="bi bi-radar"></i> Run Analysis</button>{% endif %}
+  </div>
+</div>
+
+<div class="alert alert-light border small">
+  <strong>Measured evidence</strong> (numbers) is kept strictly separate from <strong>possible cause (hypothesis)</strong>.
+  Internal Odoo server metrics are not available from the client and are never claimed here.
+</div>
+
+{% for issue in issues %}
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-start gap-2">
+    <div>
+      <span class="badge {% if issue.severity == 'critical' %}bg-danger{% elif issue.severity == 'warning' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">{{ issue.severity }}</span>
+      <strong>{{ issue.title }}</strong>
+      <div class="small text-muted">rule: {{ issue.rule }}{% if issue.endpoint_label %} · <code>{{ issue.endpoint_label }}</code>{% endif %}{% if issue.module %} · module {{ issue.module }}{% endif %}</div>
+    </div>
+    <span class="small text-muted text-nowrap">{{ issue.created_at|date:"Y-m-d H:i" }}</span>
+  </div>
+  <div class="row g-3 mt-1">
+    <div class="col-md-5"><div class="text-muted small mb-1"><i class="bi bi-rulers"></i> Measured evidence</div>
+      <pre class="small bg-light border rounded p-2 mb-0" style="white-space:pre-wrap;">{{ issue.evidence|pprint }}</pre></div>
+    <div class="col-md-4"><div class="text-muted small mb-1"><i class="bi bi-question-circle"></i> Possible cause (hypothesis)</div>
+      <p class="small mb-0">{{ issue.possible_cause }}</p></div>
+    <div class="col-md-3"><div class="text-muted small mb-1"><i class="bi bi-lightbulb"></i> Recommendation</div>
+      <p class="small mb-0">{{ issue.recommendation }}</p></div>
+  </div>
+</div></div>
+{% empty %}
+<div class="alert alert-success shadow-sm">No issues recorded for this execution.
+{% if can_analyze %}Run <strong>Analysis</strong> above (or wait for auto-analysis at finalize).{% endif %}</div>
+{% endfor %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var analyzeBtn = document.getElementById("analyzeBtn");
+if (analyzeBtn) {
+  analyzeBtn.addEventListener("click", function () {
+    analyzeBtn.disabled = true;
+    window.apiFetch("/api/monitoring/executions/{{ execution.pk }}/analyze/", {method: "POST", body: JSON.stringify({})})
+      .then(function () { window.location.reload(); })
+      .catch(function () { analyzeBtn.disabled = false; });
+  });
+}
+</script>
+{% endblock %}

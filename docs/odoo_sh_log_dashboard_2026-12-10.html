@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Odoo.sh Log Dashboard — 2026-12-10</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#121c30; --panel2:#16233c; --line:#233352;
+    --txt:#e8effc; --mut:#93a7c9; --cyan:#22d3ee; --blue:#3b82f6;
+    --orange:#f59e0b; --green:#34d399; --red:#f87171; --gray:#64748b;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;padding:24px;}
+  .wrap{max-width:1280px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:20px}
+  h1{font-size:28px;margin:0}
+  h1 .accent{color:var(--cyan)}
+  .sub{color:var(--mut);margin-top:6px;font-size:14px}
+  .badges{display:flex;gap:8px;flex-wrap:wrap}
+  .badge{font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+  .badge.ok{border-color:#14532d;color:var(--green)}
+  .badge.warn{border-color:#713f12;color:var(--orange)}
+  .badge.err{border-color:#7f1d1d;color:var(--red)}
+  .grid{display:grid;gap:16px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .kpi .label{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+  .kpi .value{font-size:32px;font-weight:700;margin:6px 0 2px}
+  .kpi .note{font-size:12px;color:var(--mut)}
+  .cyan{color:var(--cyan)} .blue{color:var(--blue)} .orange{color:var(--orange)}
+  .green{color:var(--green)} .red{color:var(--red)}
+  .two{grid-template-columns:repeat(auto-fit,minmax(380px,1fr));margin-bottom:16px}
+  h2{font-size:17px;margin:0 0 4px}
+  .desc{font-size:13px;color:var(--mut);margin:0 0 16px;line-height:1.5}
+  /* horizontal bar rows */
+  .row{display:grid;grid-template-columns:150px 1fr 92px;gap:10px;align-items:center;margin:10px 0;font-size:13px}
+  .row .name{color:var(--txt);white-space:nowrap}
+  .track{background:#0e1730;border:1px solid var(--line);border-radius:8px;height:22px;overflow:hidden;display:flex}
+  .fill-db{background:var(--blue);height:100%}
+  .fill-rem{background:var(--orange);height:100%}
+  .fill-cyan{background:var(--cyan);height:100%}
+  .fill-green{background:var(--green);height:100%}
+  .fill-red{background:var(--red);height:100%}
+  .fill-gray{background:var(--gray);height:100%}
+  .fill-purple{background:#a78bfa;height:100%}
+  .val{color:var(--mut);font-variant-numeric:tabular-nums;text-align:right}
+  .legend{display:flex;gap:16px;font-size:12px;color:var(--mut);margin-top:10px;flex-wrap:wrap}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+  /* flow diagram */
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+  .box{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 13px;font-size:13px}
+  .box.hot{border-color:#7f1d1d;background:#2a1626}
+  .arrow{color:var(--cyan);font-weight:700}
+  code,pre{font-family:Consolas,"Courier New",monospace}
+  pre{background:#0e1730;border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font-size:12.5px;line-height:1.6;margin:0;white-space:pre-wrap;word-break:break-word}
+  .hl-q{color:var(--cyan);font-weight:700}.hl-db{color:var(--blue);font-weight:700}.hl-rem{color:var(--orange);font-weight:700}
+  /* timeline */
+  .tl{position:relative;margin-left:8px;border-left:2px solid var(--line);padding-left:22px}
+  .ev{position:relative;margin:0 0 14px;font-size:13.5px;line-height:1.5}
+  .ev::before{content:"";position:absolute;left:-29px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--cyan);border:2px solid var(--bg)}
+  .ev.red::before{background:var(--red)} .ev.green::before{background:var(--green)} .ev.orange::before{background:var(--orange)}
+  .ev .t{color:var(--cyan);font-weight:700;font-variant-numeric:tabular-nums}
+  .ev .d{color:var(--mut)}
+  /* cycle blocks */
+  .cycle{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0}
+  .blk{width:26px;height:26px;border-radius:6px;background:var(--blue)}
+  .blk.me{background:var(--green)}
+  /* table */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--mut);font-weight:600}
+  .tag{font-size:11px;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .tag.high{background:#450a0a;color:#fca5a5}.tag.med{background:#451a03;color:#fdba74}.tag.low{background:#1e293b;color:#94a3b8}
+  .donut-wrap{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+  .donut-legend{font-size:13px;line-height:2}
+  .check{list-style:none;padding:0;margin:0;font-size:13.5px;line-height:1.5}
+  .check li{padding:8px 0;border-bottom:1px solid var(--line)}
+  .check li:last-child{border-bottom:none}
+  .foot{color:var(--mut);font-size:12px;margin-top:18px;line-height:1.7}
+  @media print{body{background:#fff;color:#111}.card{background:#fff;border-color:#ccc}.desc,.note,.val,.sub{color:#555}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div>
+    <h1>Odoo.sh Log <span class="accent">Dashboard</span></h1>
+    <div class="sub">kankriya-hrms-stage-43126459 &nbsp;•&nbsp; Odoo 19.0 &nbsp;•&nbsp; 10 Dec 2026, 07:35–07:53 UTC (13:05–13:23 IST) &nbsp;•&nbsp; Test app → Odoo API traffic</div>
+  </div>
+  <div class="badges">
+    <span class="badge ok">✓ All API = HTTP 200</span>
+    <span class="badge">1 client IP: 42.104.122.193</span>
+    <span class="badge err">Biometric cron ✗ ×2</span>
+    <span class="badge">pid 4 • single worker</span>
+  </div>
+</header>
+
+<!-- KPI CARDS -->
+<div class="grid kpis">
+  <div class="card kpi"><div class="label">API requests (est.)</div><div class="value">~950</div><div class="note">excerpt duration × 5 req/s pacing</div></div>
+  <div class="card kpi"><div class="label">Login total</div><div class="value cyan">~170<span style="font-size:16px"> ms</span></div><div class="note">85 queries • DB 23 ms</div></div>
+  <div class="card kpi"><div class="label">/auth/me total</div><div class="value green">~14<span style="font-size:16px"> ms</span></div><div class="note">5 queries • DB 3 ms</div></div>
+  <div class="card kpi"><div class="label">Logout total</div><div class="value">~65<span style="font-size:16px"> ms</span></div><div class="note">83 queries • DB 22 ms</div></div>
+  <div class="card kpi"><div class="label">API errors</div><div class="value green">0</div><div class="note">no 401 / 404 / 500 in excerpt</div></div>
+  <div class="card kpi"><div class="label">Cold 1st login</div><div class="value orange">~5.4<span style="font-size:16px"> s</span></div><div class="note">after restart — registry wait</div></div>
+</div>
+
+<!-- HOW TO READ LOG -->
+<div class="card" style="margin-bottom:16px">
+  <h2>How to read an Odoo.sh werkzeug line</h2>
+  <p class="desc">Trailing numbers = <b>perf_info</b> (Odoo 19 <code>netsvc.PerfFilter</code>): query_count, DB time, remaining time (Python + waiting). Total ≈ DB + Remaining.</p>
+  <pre>POST /api/v1/hrms/auth/login HTTP/1.0 <span class="hl-q">200</span> - <span class="hl-q">85</span> <span class="hl-db">0.023</span> <span class="hl-rem">0.153</span>
+                                      │     │       │
+                                 queries  DB 23ms  remaining 153ms → <b>total ≈176 ms</b></pre>
+</div>
+
+<div class="grid two">
+  <!-- ENDPOINT TIME BREAKDOWN -->
+  <div class="card">
+    <h2>Endpoint time breakdown (DB vs Remaining)</h2>
+    <p class="desc">Steady-state average from hundreds of requests. Login remaining is dominated by password hashing + employee write cascade. Bar length ∝ total ms (login = 100%).</p>
+    <div class="row"><span class="name">POST /auth/login</span>
+      <div class="track"><div class="fill-db" style="width:13.7%"></div><div class="fill-rem" style="width:86.3%"></div></div>
+      <span class="val">168 ms</span></div>
+    <div class="row"><span class="name">POST /auth/logout</span>
+      <div class="track" style="width:38.1%"><div class="fill-db" style="width:34.4%"></div><div class="fill-rem" style="width:65.6%"></div></div>
+      <span class="val">64 ms</span></div>
+    <div class="row"><span class="name">GET /auth/me</span>
+      <div class="track" style="width:8.3%"><div class="fill-db" style="width:21.4%"></div><div class="fill-rem" style="width:78.6%"></div></div>
+      <span class="val">14 ms</span></div>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--blue)"></span>DB time (SQL)</span>
+      <span><span class="sw" style="background:var(--orange)"></span>Remaining (Python: hash verify, ORM write, audit)</span>
+    </div>
+    <p class="desc" style="margin-top:14px;margin-bottom:0">Cold-start first login after restart: <b class="orange">~5,450 ms</b> (DB ~375 ms + remaining ~5,075 ms waiting for registry) — shown separately, off this scale.</p>
+  </div>
+
+  <!-- QUERY COUNT -->
+  <div class="card">
+    <h2>SQL queries per request</h2>
+    <p class="desc">Login &amp; logout run the full <code>hr.employee.write()</code> cascade (incl. audit log) → 83–85 queries. Me is a lean token search → 5 queries.</p>
+    <div class="row"><span class="name">Cold login (1st)</span>
+      <div class="track"><div class="fill-purple" style="width:100%"></div></div><span class="val">121–129</span></div>
+    <div class="row"><span class="name">Login (warm)</span>
+      <div class="track"><div class="fill-cyan" style="width:68%"></div></div><span class="val">85</span></div>
+    <div class="row"><span class="name">Logout</span>
+      <div class="track"><div class="fill-cyan" style="width:66.4%"></div></div><span class="val">83</span></div>
+    <div class="row"><span class="name">/auth/me</span>
+      <div class="track"><div class="fill-green" style="width:4%"></div></div><span class="val">5</span></div>
+    <div class="legend"><span>Audit-log write chain is the #1 optimization target: token write with <code>tracking_disable</code> + audit exempt → target &lt;20 queries.</span></div>
+  </div>
+</div>
+
+<div class="grid two">
+  <!-- TIMELINE -->
+  <div class="card">
+    <h2>Timeline</h2>
+    <p class="desc">UTC (IST = UTC+5:30). One sequential client loop, a shutdown/restart, then the loop resumes.</p>
+    <div class="tl">
+      <div class="ev"><span class="t">07:35:56</span> <b>Phase A — login/me loop</b><br><span class="d">excerpt starts mid-stream</span></div>
+      <div class="ev orange"><span class="t">07:36:04</span> 74 s silence — client paused</div>
+      <div class="ev orange"><span class="t">07:37:18</span> <b>Logout flood begins</b> — logout only, 5 req/s</div>
+      <div class="ev red"><span class="t">07:39:14</span> Biometric cron ERROR <span class="d">(Node localhost:3000 refused)</span></div>
+      <div class="ev red"><span class="t">07:40:20</span> <b>Server shutdown</b> <span class="d">(graceful)</span></div>
+      <div class="ev"><span class="t">07:50:33</span> <b>Server restart</b> — 325 modules, registry 4.55 s</div>
+      <div class="ev green"><span class="t">07:50:41</span> <b>Phase B — login/me loop resumes</b> <span class="d">(first 4 logins complete cold, ~5 s each)</span></div>
+      <div class="ev"><span class="t">07:52:40</span> API loop stops</div>
+      <div class="ev"><span class="t">07:53:29</span> Browser: User 2 device log + <code>/websocket/*</code></div>
+    </div>
+  </div>
+
+  <!-- PHASE DURATIONS -->
+  <div class="card">
+    <h2>Phase durations (seconds)</h2>
+    <p class="desc">Linear scale — downtime dominates the window. API-active time is only ~195 s of the ~17.5 min excerpt.</p>
+    <div class="row"><span class="name">Downtime / deploy</span><div class="track"><div class="fill-gray" style="width:100%"></div></div><span class="val">613 s</span></div>
+    <div class="row"><span class="name">Silence (pre-shutdown)</span><div class="track"><div class="fill-gray" style="width:19.9%"></div></div><span class="val">122 s</span></div>
+    <div class="row"><span class="name">Phase B login/me</span><div class="track"><div class="fill-cyan" style="width:19.4%"></div></div><span class="val">119 s</span></div>
+    <div class="row"><span class="name">Silence (mid)</span><div class="track"><div class="fill-gray" style="width:12.1%"></div></div><span class="val">74 s</span></div>
+    <div class="row"><span class="name">Logout flood</span><div class="track"><div class="fill-orange" style="width:9.8%;background:var(--orange)"></div></div><span class="val">60 s</span></div>
+    <div class="row"><span class="name">Idle → browser</span><div class="track"><div class="fill-gray" style="width:8%"></div></div><span class="val">49 s</span></div>
+    <div class="row"><span class="name">Phase A (visible)</span><div class="track"><div class="fill-cyan" style="width:1.3%"></div></div><span class="val">8 s</span></div>
+    <div class="row"><span class="name">Startup</span><div class="track"><div class="fill-green" style="width:1.1%"></div></div><span class="val">7 s</span></div>
+  </div>
+</div>
+
+<div class="grid two">
+  <!-- CLIENT PACING -->
+  <div class="card">
+    <h2>Client pacing — 200 ms tick (5 req/s)</h2>
+    <p class="desc">Every request from the test app is spaced ~200 ms regardless of server time → client-imposed timer, single sequential loop, HTTP/1.0 (no keep-alive).</p>
+    <div class="row"><span class="name">Login slot</span>
+      <div class="track"><div class="fill-cyan" style="width:85%"></div><div class="fill-gray" style="width:15%"></div></div><span class="val">170/200 ms</span></div>
+    <div class="row"><span class="name">Me slot</span>
+      <div class="track"><div class="fill-green" style="width:7%"></div><div class="fill-gray" style="width:93%"></div></div><span class="val">14/200 ms</span></div>
+    <div class="legend"><span><span class="sw" style="background:var(--cyan)"></span>Odoo server busy</span><span><span class="sw" style="background:var(--gray)"></span>client idle / pacing</span></div>
+    <p class="desc" style="margin-top:14px;margin-bottom:4px"><b>Repeat cycle (~4 s):</b> 10× login → 10× me → repeat</p>
+    <div class="cycle">
+      <div class="blk"></div><div class="blk"></div><div class="blk"></div><div class="blk"></div><div class="blk"></div><div class="blk"></div><div class="blk"></div><div class="blk"></div><div class="blk"></div><div class="blk"></div>
+      <div class="blk me"></div><div class="blk me"></div><div class="blk me"></div><div class="blk me"></div><div class="blk me"></div><div class="blk me"></div><div class="blk me"></div><div class="blk me"></div><div class="blk me"></div><div class="blk me"></div>
+    </div>
+    <div class="legend"><span><span class="sw" style="background:var(--blue)"></span>login ×10 (2 s)</span><span><span class="sw" style="background:var(--green)"></span>me ×10 (2 s)</span><span>↻ repeats for minutes — loop never terminates within excerpt</span></div>
+  </div>
+
+  <!-- CLIENT vs SERVER LATENCY -->
+  <div class="card">
+    <h2>Client-perceived vs Odoo server time</h2>
+    <p class="desc">Dec-9 concurrent Locust client latency (workspace events) vs Dec-10 Odoo server processing. The gap is network / TLS / queueing — <b>not Odoo compute</b>.</p>
+    <div class="row"><span class="name">Login — client</span><div class="track"><div class="fill-red" style="width:96%"></div></div><span class="val">~2,400 ms</span></div>
+    <div class="row"><span class="name">Login — server</span><div class="track"><div class="fill-cyan" style="width:6.8%"></div></div><span class="val">170 ms</span></div>
+    <div class="row"><span class="name">Logout — client</span><div class="track"><div class="fill-red" style="width:87.4%"></div></div><span class="val">~2,184 ms</span></div>
+    <div class="row"><span class="name">Logout — server</span><div class="track"><div class="fill-cyan" style="width:2.6%"></div></div><span class="val">65 ms</span></div>
+    <div class="row"><span class="name">Me — client</span><div class="track"><div class="fill-red" style="width:82%"></div></div><span class="val">~2,050 ms</span></div>
+    <div class="row"><span class="name">Me — server</span><div class="track"><div class="fill-green" style="width:0.6%"></div></div><span class="val">14 ms</span></div>
+    <div class="legend"><span>Cause: new <code>httpx.Client</code> + TCP/TLS handshake per request, HTTP/1.0, proxy queueing under concurrency.</span></div>
+  </div>
+</div>
+
+<!-- INSIDE ODOO FLOW -->
+<div class="card" style="margin-bottom:16px">
+  <h2>Inside Odoo — what happens per hit</h2>
+  <p class="desc">From the stack trace embedded in the log (07:50:40 first-login warnings).</p>
+  <div class="flow">
+    <span class="box">POST /auth/login<br><span class="d" style="color:var(--mut);font-size:11px">app_auth_api.py:35</span></span><span class="arrow">→</span>
+    <span class="box">authenticate_app_user()<br><span style="color:var(--mut);font-size:11px">hr_employee_inherit.py:940</span></span><span class="arrow">→</span>
+    <span class="box">password hash verify<br><span style="color:var(--orange);font-size:11px">~100 ms remaining</span></span><span class="arrow">→</span>
+    <span class="box hot">emp.sudo().write(token…)<br><span style="color:var(--red);font-size:11px">WRITE cascade ↓</span></span><span class="arrow">→</span>
+    <span class="box">DB commit<br><span style="color:var(--mut);font-size:11px">85 queries • 23 ms</span></span>
+  </div>
+  <div class="flow">
+    <span class="box hot">write cascade: hr_skills → hr_holidays → hr_attendance → hr_employee → mail_thread → mail_activity → <b>kankriya_audit_log.write_full</b> → ai_fields → orm.write</span>
+  </div>
+  <div class="flow">
+    <span class="box">GET /auth/me → verify_app_token (search by token) → return employee <b class="green">~14 ms • 5 queries</b></span><span class="arrow">|</span>
+    <span class="box">POST /auth/logout → verify token → clear-token write (same cascade, no hash) <b>~65 ms • 83 queries</b></span>
+  </div>
+</div>
+
+<div class="grid two">
+  <!-- WARNINGS DONUT -->
+  <div class="card">
+    <h2>Warnings by risk</h2>
+    <p class="desc">8 distinct non-fatal warnings in excerpt. None caused a request failure.</p>
+    <div class="donut-wrap">
+      <svg width="140" height="140" viewBox="0 0 140 140">
+        <circle cx="70" cy="70" r="54" fill="none" stroke="#1e293b" stroke-width="22"/>
+        <circle cx="70" cy="70" r="54" fill="none" stroke="#f87171" stroke-width="22" stroke-dasharray="84.8 254.5" transform="rotate(-90 70 70)"/>
+        <circle cx="70" cy="70" r="54" fill="none" stroke="#f59e0b" stroke-width="22" stroke-dasharray="84.8 254.5" stroke-dashoffset="-84.8" transform="rotate(-90 70 70)"/>
+        <circle cx="70" cy="70" r="54" fill="none" stroke="#64748b" stroke-width="22" stroke-dasharray="169.7 169.7" stroke-dashoffset="-169.7" transform="rotate(-90 70 70)"/>
+        <text x="70" y="66" text-anchor="middle" fill="#fff" font-size="22" font-weight="700">8</text>
+        <text x="70" y="84" text-anchor="middle" fill="#93a7c9" font-size="11">warnings</text>
+      </svg>
+      <div class="donut-legend">
+        <div><span class="sw" style="background:var(--red)"></span><b>2 correctness</b> — bank fields searchable, hr.exit.clearance compute</div>
+        <div><span class="sw" style="background:var(--orange)"></span><b>2 future-break</b> — odoo.osv deprecation, '\d' escape ×3</div>
+        <div><span class="sw" style="background:var(--gray)"></span><b>4 cosmetic</b> — manifest author, tracking param, related selection, not-null</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BIOMETRIC ERROR -->
+  <div class="card" style="border-color:#7f1d1d">
+    <h2 class="red">✗ Biometric sync — broken on this instance</h2>
+    <p class="desc">Cron job 82 <code>Biometric: Sync MS SQL Punches</code> fired at 07:39:14 &amp; 07:51:40 — both failed identically in 10–20 ms.</p>
+    <pre style="border-color:#7f1d1d">GET http://localhost:3000/api/punches?last_slno=0
+→ Connection refused [Errno 111]  (Node API not in odoo.sh container)
+→ 0 punches synced • last_slno stays 0 • repeats every run</pre>
+    <p class="desc" style="margin-top:12px;margin-bottom:0">Fix: point sync to real external Node URL, or disable cron 82 on stage. No impact on HRMS API.</p>
+  </div>
+</div>
+
+<!-- WARNING TABLE -->
+<div class="card" style="margin-bottom:16px">
+  <h2>Warning detail</h2>
+  <table>
+    <tr><th style="width:34%">Warning</th><th style="width:30%">Where</th><th>Action</th><th style="width:90px">Risk</th></tr>
+    <tr><td>primary_bank_account_id should be searchable (×5 bank fields)</td><td>hr.employee bank computes — fires on 1st login write</td><td>Fix depends/searchable in kankriya_hrms</td><td><span class="tag high">Correctness</span></td></tr>
+    <tr><td>hr.exit.clearance inconsistent compute_sudo / store</td><td>all_assets_returned, is_fully_cleared</td><td>Split compute methods or align flags</td><td><span class="tag high">Correctness</span></td></tr>
+    <tr><td>odoo.osv deprecated → use odoo.fields.Domain</td><td>kankriya_pricelist_management:5</td><td>Change import</td><td><span class="tag med">Future</span></td></tr>
+    <tr><td>invalid escape '\d' (SyntaxWarning ×3)</td><td>stock_move_line_inherit.py:44,53,59</td><td>Raw strings r"…"</td><td><span class="tag med">Future</span></td></tr>
+    <tr><td>Missing author in manifest ×2</td><td>kankriya_record_cleaner, kankriya_inventory_management</td><td>Add author</td><td><span class="tag low">Cosmetic</span></td></tr>
+    <tr><td>selection ignored (related) / unknown 'tracking' param / missing not-null</td><td>grn_mode settings; short_close_qty; requested_by_id</td><td>Clean field defs</td><td><span class="tag low">Cosmetic</span></td></tr>
+  </table>
+</div>
+
+<!-- RECOMMENDATIONS -->
+<div class="card">
+  <h2>Recommendations</h2>
+  <ul class="check">
+    <li>🔴 <b>Odoo:</b> token write-oda <code>tracking_disable</code> + auditlog exemption — login 85 → &lt;20 queries (shift-start mass login scale).</li>
+    <li>🔴 <b>Fix correctness warnings:</b> hr.exit.clearance compute split + bank fields searchable.</li>
+    <li>🟠 <b>Test app:</b> login→me loop terminate pannunga — run mudinjum repeat aaguthu; downtime-kum apram auto-resume aana reason check pannunga.</li>
+    <li>🟠 <b>Test app:</b> per-worker httpx client reuse (keep-alive) — Dec-9 client latency 2 s → server-oda 170 ms pakkathula varum.</li>
+    <li>🟡 <b>Biometric:</b> real Node URL set pannunga illa stage-la cron 82 disable pannunga.</li>
+    <li>🟡 <b>Future-proof:</b> odoo.osv import + '\d' raw strings fix pannunga.</li>
+  </ul>
+</div>
+
+<div class="foot">
+  Sources: odoo.sh odoo.log excerpt 2026-12-10 07:35–07:53 UTC (DB kankriya-hrms-stage-43126459, Odoo 19.0) • perf decoding verified in Odoo 19 <code>odoo/netsvc.py</code> PerfFilter • Dec-9 client latencies from workspace Locust events (<code>media/locust_runs/*/events.jsonl</code>).<br>
+  Request counts marked ~ are estimates (duration × observed 5 req/s) from a partial excerpt. Endpoints, timings, query counts and the login write-cascade are directly evidenced in the log. Response bodies are not in the log — business success inferred from HTTP 200 + steady 84–85 query write path; verify with a single curl.<br>
+  Companion report: <code>docs/ODOO_SH_LOG_ANALYSIS_2026-12-10.md</code>
+</div>
+
+</div>
+</body>
+</html>

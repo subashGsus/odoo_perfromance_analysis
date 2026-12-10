@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ test_user.employee_code|default:"New Test User" }} · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title=test_user.employee_code|default:"New Test User" subtitle="Each virtual user needs a DISTINCT identity + own credential. Password stored encrypted, shown masked only." %}
+<div class="card shadow-sm"><div class="card-body">
+<form method="post" class="js-loading-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-md-4"><label for="id_environment" class="form-label">Environment <span class="text-danger">*</span></label>{{ form.environment }}{{ form.environment.errors }}</div>
+    <div class="col-md-4"><label for="id_employee_code" class="form-label">Employee code / Odoo user ID <span class="text-danger">*</span></label>{{ form.employee_code }}{{ form.employee_code.errors }}</div>
+    <div class="col-md-4"><label for="id_odoo_record_id" class="form-label">Odoo record ID</label>{{ form.odoo_record_id }}{{ form.odoo_record_id.errors }}</div>
+    <div class="col-md-6"><label for="id_name" class="form-label">Name</label>{{ form.name }}{{ form.name.errors }}</div>
+    <div class="col-md-3"><label for="id_email" class="form-label">Email</label>{{ form.email }}{{ form.email.errors }}</div>
+    <div class="col-md-3"><label for="id_phone" class="form-label">Phone</label>{{ form.phone }}{{ form.phone.errors }}</div>
+    <div class="col-md-4"><label for="id_username" class="form-label">Odoo username (web/json2)</label>{{ form.username }}{{ form.username.errors }}</div>
+    <div class="col-md-4"><label for="id_role" class="form-label">Role category</label>{{ form.role }}{{ form.role.errors }}</div>
+    <div class="col-md-4"><label for="id_auth_type" class="form-label">Auth type</label>{{ form.auth_type }}{{ form.auth_type.errors }}</div>
+    <div class="col-md-3"><label for="id_department" class="form-label">Department</label>{{ form.department }}{{ form.department.errors }}</div>
+    <div class="col-md-3"><label for="id_company" class="form-label">Company</label>{{ form.company }}{{ form.company.errors }}</div>
+    <div class="col-md-3"><label for="id_branch" class="form-label">Branch</label>{{ form.branch }}{{ form.branch.errors }}</div>
+    <div class="col-md-3"><label for="id_category" class="form-label">Category</label>{{ form.category }}{{ form.category.errors }}</div>
+    <div class="col-md-6"><label for="id_password" class="form-label">App Password / credential</label>{{ form.password }}{{ form.password.errors }}<div class="form-text">{{ form.password.help_text }}</div></div>
+    <div class="col-md-6 d-flex align-items-end pb-2"><div class="form-check">{{ form.is_active }} <label class="form-check-label" for="id_is_active">Active (available for tests)</label></div></div>
+  </div>
+  <div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-save"></i> Save Test User</button>
+    <a href="{% url 'test-user-list' %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+</div></div>
+{% endblock %}

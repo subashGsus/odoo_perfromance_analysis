@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Platform Users · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="Platform Users" subtitle="Admin / manager / engineer / viewer accounts for this platform (NOT Odoo test users — those arrive in Stage 3)." action_url="/administration/users/new/" action_label="New User" %}
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <form method="get" class="row g-2 mb-3" role="search">
+      <div class="col-md-4">
+        <input type="search" name="q" value="{{ search_query }}" class="form-control" placeholder="Search username, email, name…">
+      </div>
+      <div class="col-md-auto"><button type="submit" class="btn btn-outline-primary"><i class="bi bi-search"></i> Search</button></div>
+      {% if search_query %}<div class="col-md-auto"><a href="{% url 'platform-user-list' %}" class="btn btn-outline-secondary">Clear</a></div>{% endif %}
+    </form>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Username</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>
+        {% for u in users %}
+          <tr>
+            <td>{{ u.username }}{% if u.is_superuser %} <span class="badge bg-dark">superuser</span>{% endif %}</td>
+            <td>{{ u.get_full_name|default:"—" }}</td>
+            <td>{{ u.email|default:"—" }}</td>
+            <td>{% if u.role %}<span class="badge bg-primary">{{ u.role.name }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            <td>{% if u.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
+            <td>{{ u.date_joined|date:"Y-m-d H:i" }}</td>
+            <td class="text-end">
+              <span class="d-inline-flex gap-1 flex-wrap justify-content-end">
+              <a href="{% url 'platform-user-edit' u.pk %}" class="btn btn-sm btn-outline-primary" title="Edit login username / password"><i class="bi bi-pencil"></i> Edit</a>
+              <button type="button" class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %} js-toggle-active"
+                      data-url="{% url 'api-accounts-user-toggle-active' u.pk %}" data-username="{{ u.username }}"
+                      data-action="{% if u.is_active %}deactivate{% else %}activate{% endif %}">
+                {% if u.is_active %}<i class="bi bi-person-dash"></i> Deactivate{% else %}<i class="bi bi-person-check"></i> Activate{% endif %}
+              </button>
+              </span>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No platform users found.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if is_paginated %}
+    <nav class="mt-3" aria-label="Users pages"><ul class="pagination mb-0">
+      {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ search_query|urlencode }}&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+      <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+      {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?q={{ search_query|urlencode }}&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+    </ul></nav>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Execution · Odoo Performance Platform{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">Execution {{ execution.pk|stringformat:'s'|slice:':8' }}
+      <span class="badge {% if execution.status == 'completed' %}bg-success{% elif execution.status == 'running' %}bg-primary{% elif execution.status == 'failed' %}bg-danger{% elif execution.status == 'completed_with_warnings' %}bg-warning text-dark{% else %}bg-secondary{% endif %} align-middle">{{ execution.get_status_display }}</span></h1>
+    <p class="text-muted mb-0">{{ execution.config_snapshot.scenario_name|default:"—" }} · {{ execution.config_snapshot.environment_name }} · {{ execution.planned_users }} VU planned</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-success" href="{% url 'execution-live' execution.pk %}"><i class="bi bi-activity"></i> Live Monitor</a>
+    <a class="btn btn-outline-secondary" href="{% url 'execution-results' execution.pk %}"><i class="bi bi-bar-chart"></i> Results</a>
+    <a class="btn btn-outline-danger" href="{% url 'monitoring-execution-issues' execution.pk %}"><i class="bi bi-bug"></i> Bottleneck Issues ({{ execution.issues.count }})</a>
+    {% if can_run and execution.status == 'draft' %}
+      {% if is_production_env %}<div class="form-check align-self-center"><input type="checkbox" class="form-check-input" id="confirmProd"><label class="form-check-label small" for="confirmProd">I confirm production testing</label></div>{% endif %}
+      <button type="button" class="btn btn-success" id="startBtn"><i class="bi bi-play-fill"></i> Start</button>
+    {% endif %}
+    {% if can_run and execution.status == 'running' %}
+      <button type="button" class="btn btn-warning" id="pauseBtn"><i class="bi bi-pause-fill"></i> Pause</button>
+    {% endif %}
+    {% if can_run and execution.status == 'paused' %}
+      <button type="button" class="btn btn-success" id="resumeBtn"><i class="bi bi-play-fill"></i> Resume</button>
+    {% endif %}
+    {% if can_stop and execution.status == 'running' or execution.status == 'queued' or execution.status == 'initializing' or execution.status == 'paused' %}
+      <button type="button" class="btn btn-danger" id="stopBtn"><i class="bi bi-stop-fill"></i> Stop Safely</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if execution.error_message %}<div class="alert alert-danger"><strong>Runner error:</strong><pre class="mb-0 mt-1 small" style="white-space:pre-wrap;">{{ execution.error_message }}</pre></div>{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Planned VU</div><div class="display-6">{{ execution.planned_users }}</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Spawned</div><div class="display-6">{{ execution.spawned_users }}</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Authenticated</div><div class="display-6">{{ execution.authenticated_users }}</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Login failures</div><div class="display-6">{{ execution.login_failures }}</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Requests</div><div class="display-6">{{ execution.total_requests }}</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Errors</div><div class="display-6">{{ execution.total_errors }}</div></div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-header bg-white">Configuration snapshot</div><div class="card-body">
+    <table class="table table-sm mb-0"><tbody>
+      <tr><th style="width:38%">Environment</th><td>{{ execution.config_snapshot.environment_name }} ({{ execution.config_snapshot.base_url_host }})</td></tr>
+      <tr><th>Scenario</th><td>{{ execution.config_snapshot.scenario_name|default:"—" }} ({{ execution.config_snapshot.execution_type }})</td></tr>
+      <tr><th>Groups</th><td>{% for g in execution.config_snapshot.user_groups %}<span class="badge bg-light text-dark border me-1">{{ g.name }}</span>{% empty %}—{% endfor %}</td></tr>
+      <tr><th>Spawn / duration</th><td>{{ execution.config_snapshot.spawn_rate }}/s · {{ execution.config_snapshot.duration_seconds }}s</td></tr>
+      <tr><th>Think time</th><td>{{ execution.config_snapshot.think_time_min }}–{{ execution.config_snapshot.think_time_max }}s · timeout {{ execution.config_snapshot.timeout_seconds }}s</td></tr>
+      <tr><th>Started / finished</th><td>{{ execution.started_at|date:"Y-m-d H:i:s"|default:"—" }} → {{ execution.finished_at|date:"Y-m-d H:i:s"|default:"—" }}</td></tr>
+      <tr><th>Run dir</th><td class="small text-break">{{ execution.run_dir|default:"—" }}</td></tr>
+    </tbody></table>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-header bg-white">Top APIs by requests</div><div class="card-body">
+    {% if api_results %}<table class="table table-sm mb-0"><thead><tr><th>Endpoint</th><th>Req</th><th>Err</th><th>P95 ms</th></tr></thead><tbody>
+    {% for r in api_results %}<tr><td><code class="small">{{ r.method }} {{ r.path_label }}</code></td><td>{{ r.requests }}</td><td>{{ r.errors }}</td><td>{{ r.p95_ms|floatformat:0|default:"—" }}</td></tr>{% endfor %}
+    </tbody></table>{% else %}<p class="text-muted mb-0 small">No measured API results yet — start the execution.</p>{% endif %}
+  </div></div></div>
+</div>
+
+<div class="card shadow-sm mt-3"><div class="card-header bg-white">Execution log</div><div class="card-body" style="max-height:320px; overflow-y:auto;">
+  {% for log in logs %}<div class="small mb-1"><span class="text-muted">{{ log.created_at|date:"H:i:s" }}</span>
+    <span class="badge {% if log.level == 'error' %}bg-danger{% elif log.level == 'warning' %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}">{{ log.level }}</span> {{ log.message }}</div>
+  {% empty %}<p class="text-muted mb-0 small">No log lines yet.</p>{% endfor %}
+</div></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var startBtn = document.getElementById("startBtn");
+  if (startBtn) {
+    startBtn.addEventListener("click", function () {
+      var confirmProd = document.getElementById("confirmProd");
+      var body = {};
+      if (confirmProd) {
+        if (!confirmProd.checked) { window.showToast("Confirmation needed", "Tick the production confirmation first.", "warning"); return; }
+        body.confirm_production_writes = true;
+      }
+      window.confirmAction("Start this execution? Locust will log in each virtual user individually.", function () {
+        startBtn.disabled = true;
+        window.apiFetch("/api/executions/{{ execution.pk }}/start/", {method: "POST", body: JSON.stringify(body)})
+          .then(function () { window.location = "{% url 'execution-live' execution.pk %}"; })
+          .catch(function () { startBtn.disabled = false; });
+      });
+    });
+  }
+  var pauseBtn = document.getElementById("pauseBtn");
+  if (pauseBtn) {
+    pauseBtn.addEventListener("click", function () {
+      window.apiFetch("/api/executions/{{ execution.pk }}/pause/", {method: "POST", body: JSON.stringify({})})
+        .then(function () { window.location.reload(); }).catch(function () {});
+    });
+  }
+  var resumeBtn = document.getElementById("resumeBtn");
+  if (resumeBtn) {
+    resumeBtn.addEventListener("click", function () {
+      window.apiFetch("/api/executions/{{ execution.pk }}/resume/", {method: "POST", body: JSON.stringify({})})
+        .then(function () { window.location.reload(); }).catch(function () {});
+    });
+  }
+  var stopBtn = document.getElementById("stopBtn");
+  if (stopBtn) {
+    stopBtn.addEventListener("click", function () {
+      window.confirmAction("Stop this execution safely? Results collected so far will be finalized and kept.", function () {
+        window.apiFetch("/api/executions/{{ execution.pk }}/stop/", {method: "POST", body: JSON.stringify({})})
+          .then(function () { setTimeout(function () { window.location.reload(); }, 1200); })
+          .catch(function () {});
+      });
+    });
+  }
+})();
+</script>
+{% endblock %}

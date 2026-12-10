@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Monitoring & Bottlenecks · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="Monitoring & Bottleneck Analysis" subtitle="Findings are rule-based over MEASURED results. 'Possible cause' is always labelled hypothesis — evidence is the numbers." %}
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small"><i class="bi bi-exclamation-octagon"></i> Critical issues</div><div class="display-6 text-danger">{{ critical_count }}</div></div></div></div>
+  <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small"><i class="bi bi-exclamation-triangle"></i> Warnings</div><div class="display-6 text-warning">{{ warning_count }}</div></div></div></div>
+  <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">How analysis runs</div><p class="small mb-0 mt-1">Automatically at execution finalize, or manually via <strong>Analyze</strong> on an execution's issues page.</p></div></div></div>
+</div>
+
+<div class="card shadow-sm mb-3"><div class="card-header bg-white">Recent issues (all executions)</div><div class="card-body">
+  {% if recent_issues %}<table class="table table-sm align-middle mb-0"><thead><tr><th>Severity</th><th>Issue</th><th>Endpoint</th><th>Execution</th></tr></thead><tbody>
+  {% for i in recent_issues %}<tr>
+    <td><span class="badge {% if i.severity == 'critical' %}bg-danger{% elif i.severity == 'warning' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">{{ i.severity }}</span></td>
+    <td><a href="{% url 'monitoring-execution-issues' i.execution.pk %}">{{ i.title }}</a><div class="small text-muted">{{ i.rule }}</div></td>
+    <td><code class="small">{{ i.endpoint_label|default:"—" }}</code></td>
+    <td class="small">{{ i.execution.config_snapshot.scenario_name|default:"" }}<div class="text-muted">{{ i.created_at|date:"Y-m-d H:i" }}</div></td></tr>{% endfor %}
+  </tbody></table>{% else %}<p class="text-muted mb-0 small">No issues recorded yet — run an execution (analysis auto-runs at finalize).</p>{% endif %}
+</div></div>
+
+<div class="card shadow-sm"><div class="card-header bg-white">Executions</div><div class="card-body">
+  <table class="table table-sm align-middle mb-0"><thead><tr><th>Execution</th><th>Scenario</th><th>Status</th><th class="text-end">Analysis</th></tr></thead><tbody>
+  {% for e in executions %}<tr><td>{{ e.pk|stringformat:'s'|slice:':8' }} <span class="text-muted small">{{ e.created_at|date:"Y-m-d H:i" }}</span></td>
+    <td>{{ e.config_snapshot.scenario_name|default:"—" }}</td><td>{{ e.get_status_display }} ({{ e.issues.count }} issues)</td>
+    <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'monitoring-execution-issues' e.pk %}">Open issues</a></td></tr>
+  {% empty %}<tr><td colspan="4" class="text-center text-muted py-3">No executions yet.</td></tr>{% endfor %}
+  </tbody></table>
+</div></div>
+{% endblock %}

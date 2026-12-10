@@ -1,0 +1,23 @@
+{% extends "authentication/base.html" %}
+{% block title %}Sign in · Odoo Performance Platform{% endblock %}
+{% block auth_content %}
+<h2 class="h6 text-center mb-3">Sign in</h2>
+{% if form.errors %}
+  <div class="alert alert-danger py-2">Invalid username or password. Please try again.</div>
+{% endif %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="mb-3">
+    <label for="id_username" class="form-label">Username <span class="text-danger">*</span></label>
+    <input type="text" name="username" id="id_username" class="form-control" autocomplete="username" required autofocus>
+  </div>
+  <div class="mb-3">
+    <label for="id_password" class="form-label">Password <span class="text-danger">*</span></label>
+    <input type="password" name="password" id="id_password" class="form-control" autocomplete="current-password" required>
+  </div>
+  <button type="submit" class="btn btn-primary w-100">Sign in</button>
+</form>
+<div class="text-center mt-3">
+  <a href="{% url 'password_reset' %}" class="small">Forgot your password?</a>
+</div>
+{% endblock %}

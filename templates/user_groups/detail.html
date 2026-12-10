@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }} · Odoo Performance Platform{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">{{ group.name }}</h1>
+    <p class="text-muted mb-0">{{ group.environment.name }}{% if group.modules %} · {{ group.modules }}{% endif %} · {{ member_count }} member(s)</p>
+  </div>
+  {% if can_manage %}<a class="btn btn-outline-primary" href="{% url 'user-group-edit' group.pk %}"><i class="bi bi-pencil"></i> Edit group</a>{% endif %}
+</div>
+{% if group.description %}<div class="alert alert-light border shadow-sm">{{ group.description }}</div>{% endif %}
+
+<div class="card shadow-sm"><div class="card-body">
+  <form method="post" class="js-loading-form">
+    {% csrf_token %}
+    <div class="row g-2 mb-3 align-items-center">
+      <div class="col-md-4"><input type="search" id="memberSearch" class="form-control" placeholder="Filter users by code/name…"></div>
+      <div class="col-md-auto text-muted small" id="memberVisibleCount"></div>
+      {% if can_manage %}
+      <div class="col-md-auto ms-auto"><button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-save"></i> Save Members</button></div>
+      {% endif %}
+    </div>
+    {% if can_manage %}<p class="small text-muted">Tick the users who belong to this group, then Save Members. Users must belong to {{ group.environment.name }}.</p>{% endif %}
+    <div class="table-responsive" style="max-height: 55vh; overflow-y: auto;">
+    <table class="table table-sm table-hover align-middle mb-0" id="memberTable">
+      <thead><tr><th style="width:3rem;"></th><th>Code</th><th>Name</th><th>Role</th><th>Status</th><th>Credential</th></tr></thead>
+      <tbody>
+      {% for u in all_users %}
+        <tr data-search="{{ u.employee_code|lower }} {{ u.name|lower }} {{ u.email|lower }}">
+          <td><input class="form-check-input" type="checkbox" name="user_ids" value="{{ u.pk }}" id="member-{{ u.pk }}" {% if u.pk in member_ids %}checked{% endif %} {% if not can_manage %}disabled{% endif %}></td>
+          <td><label for="member-{{ u.pk }}">{{ u.employee_code }}</label></td>
+          <td>{{ u.name|default:"—" }}</td><td>{{ u.role }}</td>
+          <td>{% if u.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
+          <td>{% if u.credential_set %}••••••••{% else %}<span class="badge bg-warning text-dark">missing</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-3">No test users in this environment yet — import them first.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </form>
+</div></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var input = document.getElementById("memberSearch");
+  var rows = Array.prototype.slice.call(document.querySelectorAll("#memberTable tbody tr[data-search]"));
+  var counter = document.getElementById("memberVisibleCount");
+  function applyFilter() {
+    var q = (input.value || "").trim().toLowerCase();
+    var visible = 0;
+    rows.forEach(function (row) {
+      var show = !q || row.getAttribute("data-search").indexOf(q) !== -1;
+      row.style.display = show ? "" : "none";
+      if (show) visible++;
+    });
+    if (counter) counter.textContent = visible + " shown";
+  }
+  if (input) input.addEventListener("input", applyFilter);
+  applyFilter();
+})();
+</script>
+{% endblock %}

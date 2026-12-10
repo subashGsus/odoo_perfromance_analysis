@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}User Groups · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="User Groups" subtitle="Named test-user selections (e.g. HRMS Employees – 100). A test run may combine several groups; each identity is allocated once." action_url="/user-groups/new/" action_label="New Group" %}
+<div class="card shadow-sm"><div class="card-body">
+  <form method="get" class="row g-2 mb-3" role="search">
+    <div class="col-md-4"><input type="search" name="q" value="{{ search_query }}" class="form-control" placeholder="Search group name…"></div>
+    <div class="col-md-auto"><button type="submit" class="btn btn-outline-primary"><i class="bi bi-search"></i> Search</button></div>
+  </form>
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Group</th><th>Environment</th><th>Modules</th><th>Users</th><th>Active users</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+    {% for g in groups %}
+      <tr><td><a href="{% url 'user-group-detail' g.pk %}">{{ g.name }}</a></td><td>{{ g.environment.name }}</td>
+      <td>{{ g.modules|default:"—" }}</td><td>{{ g.user_count }}</td><td>{{ g.active_user_count }}</td>
+      <td>{% if g.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
+      <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'user-group-detail' g.pk %}">Manage members</a></td></tr>
+    {% empty %}
+      <tr><td colspan="7" class="text-center text-muted py-4">No groups yet. Create one after importing test users.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if is_paginated %}
+  <nav class="mt-3"><ul class="pagination mb-0">
+    {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ search_query|urlencode }}&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+    {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?q={{ search_query|urlencode }}&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+  </ul></nav>
+  {% endif %}
+</div></div>
+{% endblock %}

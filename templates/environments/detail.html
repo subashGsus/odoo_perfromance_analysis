@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}{{ environment.name }} · Odoo Performance Platform{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">{{ environment.name }}</h1>
+    <p class="text-muted mb-0">{{ environment.base_url }}{% if environment.db_name %} · DB {{ environment.db_name }}{% endif %} · {{ environment.env_type }}{% if environment.odoo_version %} · Odoo {{ environment.odoo_version }}{% endif %}</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'environment-edit' environment.pk %}"><i class="bi bi-pencil"></i> Edit</a>
+    <a class="btn btn-primary" href="{% url 'connection-create' environment.pk %}"><i class="bi bi-plus-lg"></i> New Connection</a>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <div class="row">
+    <div class="col-md-3"><div class="text-muted small">Connection status</div>
+      {% if environment.connection_status == 'ok' %}<span class="badge bg-success">OK</span>
+      {% elif environment.connection_status == 'failed' %}<span class="badge bg-danger">Failed</span>
+      {% else %}<span class="badge bg-warning text-dark">Not tested</span>{% endif %}</div>
+    <div class="col-md-3"><div class="text-muted small">Last tested</div>{{ environment.last_tested_at|date:"Y-m-d H:i"|default:"—" }}</div>
+    <div class="col-md-3"><div class="text-muted small">Default auth</div>{{ environment.default_auth_type }}</div>
+    <div class="col-md-3"><div class="text-muted small">Active</div>{{ environment.is_active|yesno:"Yes,No" }}</div>
+  </div>
+  {% if environment.notes %}<p class="small mt-2 mb-0">{{ environment.notes }}</p>{% endif %}
+</div></div>
+
+<h2 class="h6 mt-4">Connections</h2>
+<div class="row g-3">
+{% for conn in connections %}
+  <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-start">
+      <div>
+        <h3 class="h6 mb-0">{{ conn.name }}{% if conn.is_default %} <span class="badge bg-primary">default</span>{% endif %}</h3>
+        <div class="small text-muted">{{ conn.effective_base_url }} · {{ conn.get_auth_type_display }}</div>
+      </div>
+      <div class="text-end">
+        {% if conn.credential_set %}<span class="badge bg-light text-dark border" title="Fingerprint {{ conn.credential_fingerprint }}">•••••••• <span class="small">{{ conn.credential_fingerprint }}</span></span>
+        {% else %}<span class="badge bg-light text-dark border">no credential</span>{% endif %}
+        <div class="small text-muted mt-1">probe: {{ conn.probe_username|default:"—" }}</div>
+      </div>
+    </div>
+    <div class="mt-2 small">
+      Last test: {% if conn.last_test_status == 'passed' %}<span class="badge bg-success">Passed</span>
+      {% elif conn.last_test_status == 'failed' %}<span class="badge bg-danger">Failed</span>
+      {% else %}<span class="badge bg-warning text-dark">Not tested</span>{% endif %}
+      {{ conn.last_tested_at|date:"Y-m-d H:i"|default:"" }}
+    </div>
+    {% if conn.last_test_results.probes %}
+    <details class="mt-2"><summary class="small">Probe details (real authentication, not just ping)</summary>
+      <table class="table table-sm mt-2 mb-0">
+        <thead><tr><th>Probe</th><th>Result</th><th>ms</th><th>Message</th></tr></thead>
+        <tbody>{% for p in conn.last_test_results.probes %}
+        <tr><td>{{ p.label }}</td>
+          <td>{% if p.ok %}<span class="badge bg-success">ok</span>{% else %}<span class="badge bg-danger">{{ p.error_kind }}</span>{% endif %}{% if p.skipped %} <span class="text-muted">(skipped)</span>{% endif %}</td>
+          <td>{{ p.latency_ms|default:"—" }}</td><td class="small">{{ p.message }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </details>
+    {% endif %}
+    <div class="mt-3 d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-success js-test-connection" data-url="/api/connections/{{ conn.pk }}/test-connection/" data-name="{{ conn.name }}">
+        <i class="bi bi-plug"></i> Run Connection Test
+      </button>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'connection-edit' environment.pk conn.pk %}"><i class="bi bi-pencil"></i> Edit</a>
+    </div>
+  </div></div></div>
+{% empty %}
+  <div class="col-12"><div class="alert alert-info mb-0">No connections yet — create one to prove real authentication (login endpoint + actual login + authenticated API call).</div></div>
+{% endfor %}
+</div>
+
+<h2 class="h6 mt-4">Authentication configurations</h2>
+<div class="card shadow-sm"><div class="card-body">
+  {% if auth_configurations %}
+  <ul class="list-group list-group-flush">
+    {% for cfg in auth_configurations %}
+    <li class="list-group-item d-flex justify-content-between">
+      <span>{{ cfg.display_name|default:cfg.get_auth_type_display }} <span class="text-muted small">({{ cfg.auth_type }}{% if cfg.login_endpoint %} · {{ cfg.login_endpoint }}{% endif %}{% if cfg.me_endpoint %} · {{ cfg.me_endpoint }}{% endif %})</span></span>
+      <span class="badge {% if cfg.is_active %}bg-success{% else %}bg-secondary{% endif %}">{{ cfg.is_active|yesno:"active,inactive" }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="text-muted mb-0 small">Auto-created when the first connection of each auth type is saved.</p>{% endif %}
+</div></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll(".js-test-connection").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    var name = btn.getAttribute("data-name");
+    window.confirmAction("Run the full connection test (incl. a REAL login attempt) for '" + name + "'?", function () {
+      btn.disabled = true;
+      window.apiFetch(btn.getAttribute("data-url"), {method: "POST", body: JSON.stringify({})})
+        .then(function (payload) {
+          window.showToast("Connection test", payload.message, payload.data.results.overall === "passed" ? "success" : "warning");
+          setTimeout(function () { window.location.reload(); }, 800);
+        })
+        .catch(function () { setTimeout(function () { window.location.reload(); }, 800); });
+    });
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}HRMS Configuration · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="HRMS Configuration" subtitle="Live view over the API registry (module built in Stage 4; execution tuning arrives with Stage 5 test configurations)." %}
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="text-muted small"><i class="bi bi-diagram-3"></i> HRMS endpoints in registry</div>
+    <div class="display-6">{{ endpoint_count }}</div>
+    <div class="small text-muted">{{ active_count }} active · {{ pending_count }} pending Odoo deployment</div>
+  </div></div></div>
+  <div class="col-md-8"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="text-muted small mb-1"><i class="bi bi-collection"></i> HRMS scenarios</div>
+    {% for s in scenarios %}<div class="mb-1"><a href="{% url 'scenario-builder' s.pk %}">{{ s.name }}</a> <span class="badge bg-light text-dark border">{{ s.step_count }} steps</span> <span class="small text-muted">{{ s.execution_type }}</span></div>
+    {% empty %}<p class="text-muted mb-0 small">No HRMS scenarios yet — run <code>seed_scenarios</code>.</p>{% endfor %}
+  </div></div></div>
+</div>
+
+<div class="card shadow-sm"><div class="card-header bg-white">HRMS endpoints (from registry)</div><div class="card-body">
+  <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>Method</th><th>Path</th><th>Category</th><th>Status</th></tr></thead>
+    <tbody>{% for e in endpoints %}
+      <tr><td><span class="badge {% if e.method == 'GET' %}bg-success{% else %}bg-primary{% endif %}">{{ e.method }}</span></td>
+      <td><code>{{ e.path }}</code></td><td>{{ e.module }}</td>
+      <td>{% if e.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}{% if e.requires_odoo_deployment %} <span class="small text-warning">needs deploy</span>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="4" class="text-center text-muted py-3">No HRMS endpoints seeded — run <code>seed_hrms_apis</code>.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div></div>
+
+<div class="alert alert-light border mt-3 small mb-0">
+  Virtual employees authenticate per-user via <code>POST /api/v1/hrms/auth/login</code> (own Bearer token each — never a shared admin session).
+  Security rule: a VU must never access another employee's data (negative test in Stage 5/8).
+</div>
+{% endblock %}

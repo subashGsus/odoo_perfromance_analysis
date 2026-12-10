@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Employee Console Run · Odoo Performance Platform{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">Console Run — <span class="text-capitalize">{{ run.action }}</span>
+      <span class="badge bg-secondary align-middle" id="runStatusBadge">{{ run.status }}</span></h1>
+    <p class="text-muted mb-0">{{ run.environment.name }} · started {{ run.started_at|date:"Y-m-d H:i:s"|default:"—" }}
+    {% if run.parameters.reason %}· reason: <strong>{{ run.parameters.reason }}</strong>{% endif %}</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'execution-create' %}">Back to Create Test</a>
+    <button type="button" class="btn btn-primary" id="refreshStatusBtn" {% if run.action == 'login' %}disabled title="Login run-uku status refresh illa"{% endif %}>
+      <i class="bi bi-arrow-clockwise"></i> Refresh HR Status from Odoo
+    </button>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Employees</div><div class="display-6" id="sumTotal">{{ run.total_count }}</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Login success</div><div class="display-6 text-success" id="sumLogin">–</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Action success</div><div class="display-6 text-primary" id="sumSuccess">–</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Failed</div><div class="display-6 text-danger" id="sumFailures">–</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Avg action ms</div><div class="display-6" id="sumAvg">–</div></div></div></div>
+  <div class="col-md-2"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">P95 action ms</div><div class="display-6" id="sumP95">–</div></div></div></div>
+</div>
+
+<div class="alert alert-light border small">
+  <strong>Log columns (IST time):</strong> <strong>Sent at</strong> = request inga irundhu anuppuna time · <strong>Odoo responded</strong> = Odoo reply vandha time ·
+  <strong>Total delay</strong> = renduthukkum naduvula time (ms + seconds) · <strong>Action delay</strong> = action call mattum (login/log out run-la total delay dhaan login delay) ·
+  Odoo record id + state. Failed row-la Error column-la **en fail** nu reason varum. HR Odoo-la approve/reject panna apram **Refresh HR Status** kudutha state inga update aagum.
+</div>
+
+<div class="card shadow-sm"><div class="card-body">
+  <div class="table-responsive" style="max-height:60vh; overflow-y:auto;">
+  <table class="table table-sm table-hover align-middle mb-0 text-nowrap">
+    <thead class="sticky-top bg-light"><tr>
+      <th>Employee</th><th>Login</th><th>Action</th><th>Sent at</th><th>Odoo responded</th>
+      <th>Total</th><th>Action delay</th><th>Record</th><th>State</th><th>Error</th>
+    </tr></thead>
+    <tbody id="resultsBody"><tr><td colspan="10" class="text-center text-muted py-3">Waiting for employee results…</td></tr></tbody>
+  </table></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var runId = "{{ run.pk }}";
+  var timer = null;
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function badge(text, cls) { return el("span", "badge " + cls, text); }
+  function fmtTime(iso) {
+    if (!iso) return "—";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleString("en-IN", {timeZone: "Asia/Kolkata", day: "2-digit", month: "short",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true});
+  }
+  function fmtMs(v) {
+    if (v === null || v === undefined) return "—";
+    return Math.round(v) + "ms (" + (v / 1000).toFixed(1) + "s)";
+  }
+  var currentAction = "{{ run.action }}";
+
+  function render(results) {
+    var body = document.getElementById("resultsBody");
+    body.innerHTML = "";
+    if (!results.length) {
+      var tr = el("tr");
+      var td = el("td", "text-center text-muted py-3", "Waiting for employee results…");
+      td.colSpan = 10; tr.appendChild(td); body.appendChild(tr);
+      return;
+    }
+    results.forEach(function (r) {
+      var tr = el("tr");
+      var cells = [];
+      cells.push(el("td", null, r.employee_code + (r.odoo_employee_name ? " (" + r.odoo_employee_name + ")" : "")));
+      var loginCell = el("td");
+      var loginLabel = r.login_ok
+        ? "matched ✓ " + (r.odoo_employee_name ? r.odoo_employee_name + " · " : "") + fmtMs(r.login_latency_ms)
+        : "FAILED (" + (r.error_kind || "auth") + ")";
+      loginCell.appendChild(badge(loginLabel, r.login_ok ? "bg-success" : "bg-danger"));
+      cells.push(loginCell);
+      var actCell = el("td");
+      actCell.appendChild(r.action_ok ? badge("Success", "bg-success")
+                                      : badge("FAIL", "bg-danger"));
+      cells.push(actCell);
+      cells.push(el("td", "small text-nowrap", fmtTime(r.request_sent_at)));
+      cells.push(el("td", "small text-nowrap", fmtTime(r.response_at)));
+      cells.push(el("td", null, fmtMs(r.latency_ms)));
+      cells.push(el("td", null, (currentAction === "login" || currentAction === "logout") ? "—" : fmtMs(r.action_latency_ms)));
+      cells.push(el("td", "small", r.odoo_record_id || "—"));
+      var stateCell = el("td");
+      stateCell.appendChild(r.odoo_state ? badge(r.odoo_state, "bg-light text-dark border") : document.createTextNode("—"));
+      if (r.status_checked_at) {
+        var checked = el("div", "small text-muted", "checked " + fmtTime(r.status_checked_at));
+        stateCell.appendChild(document.createElement("br"));
+        stateCell.appendChild(checked);
+      }
+      cells.push(stateCell);
+      var errCell = el("td", r.error_message ? "small text-danger" : "small text-success",
+                       r.error_message || "— (no error)");
+      cells.push(errCell);
+      cells.forEach(function (c) { tr.appendChild(c); });
+      body.appendChild(tr);
+    });
+  }
+
+  function poll() {
+    fetch("/api/executions/console/runs/" + runId + "/", {credentials: "same-origin", headers: {"Accept": "application/json"}})
+      .then(function (r) { return r.json(); })
+      .then(function (payload) {
+        var d = payload.data || {};
+        var set = function (id, v) { var e2 = document.getElementById(id); if (e2) e2.textContent = v; };
+        set("sumTotal", d.total);
+        set("sumLogin", d.login_success);
+        set("sumSuccess", d.success);
+        set("sumFailures", d.failures);
+        set("sumAvg", d.analysis && d.analysis.avg_action_ms !== null && d.analysis.avg_action_ms !== undefined ? Math.round(d.analysis.avg_action_ms) : "—");
+        set("sumP95", d.analysis && d.analysis.p95_ms !== null && d.analysis.p95_ms !== undefined ? Math.round(d.analysis.p95_ms) : "—");
+        var statusBadge = document.getElementById("runStatusBadge");
+        if (statusBadge) statusBadge.textContent = d.status;
+        render(d.results || []);
+        var refreshing = d.refresh_started_at && !d.refresh_finished_at;
+        if (d.status === "completed" && !refreshing && timer) {
+          clearInterval(timer); timer = null;
+          var refreshBtn = document.getElementById("refreshStatusBtn");
+          if (refreshBtn) refreshBtn.disabled = false;
+        }
+      })
+      .catch(function () {});
+  }
+
+  var refreshBtn = document.getElementById("refreshStatusBtn");
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", function () {
+      refreshBtn.disabled = true;
+      window.apiFetch("/api/executions/console/runs/" + runId + "/refresh-status/", {method: "POST", body: JSON.stringify({})})
+        .then(function () {
+          window.showToast("Refresh started", "Odoo-ku oru maariyum login panni HR states check panraen…", "info");
+          if (!timer) timer = setInterval(poll, 2000);
+        })
+        .catch(function () { refreshBtn.disabled = false; });
+    });
+  }
+  poll();
+  timer = setInterval(poll, 2000);
+})();
+</script>
+{% endblock %}

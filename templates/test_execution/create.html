@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+{% block title %}Create Test · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="Create Test" subtitle="Top: Employee Test Console (select employees → Login/Expense/Leave/Permission/OnDuty). Bottom: Locust load-test configuration (Apply & Start)." %}
+
+<!-- ================= Employee Test Console ================= -->
+<div class="card shadow-sm mb-3 border-primary">
+  <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span><i class="bi bi-person-check"></i> Employee Test Console</span>
+    <span class="small">Select employees (checkbox) → click an action → each employee logs in with their OWN id + App Password (matched in Odoo) → action applies in Odoo → full log below/in run page</span>
+  </div>
+  <div class="card-body">
+    <form method="get" class="row g-2 mb-2" id="consoleEnvForm">
+      <div class="col-md-4">
+        <label class="form-label" for="consoleEnvSelect">Environment</label>
+        <select name="console_env" id="consoleEnvSelect" class="form-select" onchange="this.form.submit()">
+          {% for env in console_environments %}<option value="{{ env.pk }}" {% if console_environment and env.pk == console_environment.pk %}selected{% endif %}>{{ env.name }} ({{ env.base_url }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-5">
+        <label class="form-label" for="employeeSearch">Search employees</label>
+        <input type="search" id="employeeSearch" class="form-control" placeholder="Filter by code / name / department…">
+      </div>
+      <div class="col-md-3 d-flex align-items-end pb-1">
+        <span class="small text-muted" id="selectedEmpCount">0 selected</span>
+      </div>
+    </form>
+
+    <form method="post" action="{% url 'console-action' %}" id="consoleForm">
+      {% csrf_token %}
+      <input type="hidden" name="console_environment" value="{{ console_environment.pk }}">
+      <input type="hidden" name="console_action" id="cfAction" value="login">
+      <input type="hidden" name="console_reason" id="cfReason">
+      <input type="hidden" name="console_amount" id="cfAmount" value="100">
+      <input type="hidden" name="console_category_id" id="cfCategory">
+      <input type="hidden" name="console_leave_type_id" id="cfLeaveType">
+      <input type="hidden" name="console_destination" id="cfDestination">
+      <input type="hidden" name="console_date" id="cfDate">
+
+      <div class="table-responsive" style="max-height:340px; overflow-y:auto;">
+        <table class="table table-sm table-hover align-middle mb-0" id="employeeTable">
+          <thead class="sticky-top bg-light"><tr>
+            <th style="width:3rem;"><input type="checkbox" class="form-check-input" id="selectAllEmployees" aria-label="Select all"></th>
+            <th>Employee Code</th><th>Name</th><th>Department</th><th>Role</th><th>Credential in platform</th><th>Session</th><th>Status</th>
+          </tr></thead>
+          <tbody>
+          {% for emp in console_employees %}
+            <tr data-search="{{ emp.employee_code|lower }} {{ emp.name|lower }} {{ emp.department|lower }} {{ emp.role|lower }}" data-session="{{ emp.session_status }}">
+              <td><input type="checkbox" class="form-check-input emp-check" name="employee_ids" value="{{ emp.pk }}" id="emp-{{ emp.pk }}"></td>
+              <td><label for="emp-{{ emp.pk }}"><strong>{{ emp.employee_code }}</strong></label></td>
+              <td>{{ emp.name|default:"—" }}</td>
+              <td>{{ emp.department|default:"—" }}</td>
+              <td><span class="badge bg-light text-dark border">{{ emp.role }}</span></td>
+              <td>{% if emp.credential_set %}<span class="badge bg-success">•••••••• set</span>{% else %}<span class="badge bg-warning text-dark">missing</span>{% endif %}</td>
+              <td>{% if emp.session_status == 'logged_in' %}<span class="badge bg-success"><i class="bi bi-person-check"></i> Logged In</span>{% else %}<span class="badge bg-secondary"><i class="bi bi-person-dash"></i> Logged Out</span>{% endif %}</td>
+              <td>{% if emp.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8" class="text-center text-muted py-3">No employees in this environment — import test users first (Test Users → Import).</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
+        <button type="button" class="btn btn-primary js-console-action" data-action="login"><i class="bi bi-box-arrow-in-right"></i> Login Test</button>
+        <button type="button" class="btn btn-outline-danger js-console-action" data-action="logout"><i class="bi bi-box-arrow-right"></i> Logout</button>
+        <button type="button" class="btn btn-success js-console-action" data-action="expense"><i class="bi bi-receipt"></i> Expense</button>
+        <button type="button" class="btn btn-warning js-console-action" data-action="leave"><i class="bi bi-calendar3"></i> Leave</button>
+        <button type="button" class="btn btn-info js-console-action" data-action="permission"><i class="bi bi-clock"></i> Permission</button>
+        <button type="button" class="btn btn-secondary js-console-action" data-action="onduty"><i class="bi bi-geo-alt"></i> On Duty</button>
+        <span class="vr mx-1"></span>
+        <span class="fw-semibold"><i class="bi bi-gear-wide-connected"></i> Manufacturing:</span>
+        <button type="button" class="btn btn-dark js-console-action" data-action="manufacturing_mo"><i class="bi bi-journal-text"></i> MO List</button>
+        <button type="button" class="btn btn-dark js-console-action" data-action="manufacturing_wo"><i class="bi bi-list-task"></i> Work Orders</button>
+        <button type="button" class="btn btn-dark js-console-action" data-action="manufacturing_bom"><i class="bi bi-diagram-3"></i> BOM List</button>
+        <button type="button" class="btn btn-dark js-console-action" data-action="manufacturing_stock"><i class="bi bi-box-seam"></i> Stock</button>
+        <span class="small text-muted">Expense/Leave/Permission/OD click panna reason kekkum → Submit → andha employee login success aana, Odoo-la apply aagi record create aagum → log varum. HR Odoo-la approve/reject panna apram run page-la **Refresh Status** kudutha inga update aagum.</span>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Console action modal (reason etc.) -->
+<div class="modal fade" id="consoleModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="consoleModalTitle">Confirm action</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <p class="small text-muted" id="consoleModalDesc"></p>
+      <div class="mb-3" id="rowReason">
+        <label class="form-label" for="mReason">Reason <span class="text-danger">*</span></label>
+        <input type="text" class="form-control" id="mReason" placeholder="e.g. LOADTEST expense">
+      </div>
+      <div class="mb-3 d-none" id="rowAmount">
+        <label class="form-label" for="mAmount">Amount</label>
+        <input type="number" class="form-control" id="mAmount" value="100" min="1" step="0.01">
+      </div>
+      <div class="mb-3 d-none" id="rowCategory">
+        <label class="form-label" for="mCategory">Expense category</label>
+        <select class="form-select" id="mCategory"><option value="">First category (auto)</option></select>
+        <div class="form-text">Blank = Odoo categories-la first category use aagum.</div>
+      </div>
+      <div class="mb-3 d-none" id="rowLeaveType">
+        <label class="form-label" for="mLeaveType">Leave type</label>
+        <select class="form-select" id="mLeaveType"><option value="">First leave type (auto)</option></select>
+      </div>
+      <div class="mb-3 d-none" id="rowDestination">
+        <label class="form-label" for="mDestination">Destination</label>
+        <input type="text" class="form-control" id="mDestination" value="Client Site">
+      </div>
+      <div class="mb-3 d-none" id="rowDate">
+        <label class="form-label" for="mDate">Date</label>
+        <input type="date" class="form-control" id="mDate">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+      <button type="button" class="btn btn-primary" id="consoleModalSubmit">Submit</button>
+    </div>
+  </div></div>
+</div>
+
+<div class="card shadow-sm"><div class="card-body">
+  <h2 class="h6 mb-3"><i class="bi bi-speedometer2"></i> Locust Load Test Configuration</h2>
+<form method="post" class="js-loading-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-md-6"><label for="id_name" class="form-label">Test name <span class="text-danger">*</span></label>{{ form.name }}{{ form.name.errors }}</div>
+    <div class="col-md-6"><label for="id_environment" class="form-label">Environment <span class="text-danger">*</span></label>{{ form.environment }}{{ form.environment.errors }}</div>
+    <div class="col-md-6"><label for="id_scenario" class="form-label">Scenario</label>{{ form.scenario }}{{ form.scenario.errors }}<div class="form-text">{{ form.scenario.help_text }}</div></div>
+    <div class="col-md-6"><label for="id_locustfile" class="form-label">Runner profile</label>{{ form.locustfile }}{{ form.locustfile.errors }}</div>
+    <div class="col-12"><label class="form-label">User groups <span class="text-danger">*</span></label>
+      <div class="border rounded p-2" style="max-height:180px; overflow-y:auto;">
+        {% for choice in form.user_groups %}<div class="form-check">{{ choice.tag }} <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label></div>
+        {% empty %}<span class="text-muted small">No groups — create a group first (User Groups).</span>{% endfor %}
+      </div>{{ form.user_groups.errors }}<div class="form-text">{{ form.user_groups.help_text }}</div></div>
+    <div class="col-md-3"><label for="id_vu_preset" class="form-label">Virtual users</label>{{ form.vu_preset }}{{ form.vu_preset.errors }}</div>
+    <div class="col-md-3"><label for="id_user_count_custom" class="form-label">Custom VU count</label>{{ form.user_count_custom }}{{ form.user_count_custom.errors }}</div>
+    <div class="col-md-2"><label for="id_spawn_rate" class="form-label">Spawn rate (/s)</label>{{ form.spawn_rate }}{{ form.spawn_rate.errors }}<div class="form-text">300 users in 1 sec-na spawn rate = <strong>300</strong></div></div>
+    <div class="col-md-2"><label for="id_duration_seconds" class="form-label">Duration (s)</label>{{ form.duration_seconds }}{{ form.duration_seconds.errors }}</div>
+    <div class="col-md-2"><label for="id_timeout_seconds" class="form-label">Timeout (s)</label>{{ form.timeout_seconds }}{{ form.timeout_seconds.errors }}</div>
+    <div class="col-md-3"><label for="id_think_time_min" class="form-label">Think time min (s)</label>{{ form.think_time_min }}{{ form.think_time_min.errors }}</div>
+    <div class="col-md-3"><label for="id_think_time_max" class="form-label">Think time max (s)</label>{{ form.think_time_max }}{{ form.think_time_max.errors }}</div>
+  </div>
+  <div class="mt-4 d-flex gap-2 flex-wrap">
+    <button type="button" id="quick300Btn" class="btn btn-outline-warning" title="Virtual users = 300, Spawn rate = 300/s (all 300 spawn in 1 second)"><i class="bi bi-lightning-charge"></i> 300 users in 1 sec</button>
+    <button type="submit" name="action" value="draft" class="btn btn-primary js-submit-btn"><i class="bi bi-save"></i> Create Draft Execution</button>
+    <button type="submit" name="action" value="start" class="btn btn-success js-submit-btn"><i class="bi bi-play-fill"></i> Apply &amp; Start Load Test</button>
+    <a href="{% url 'execution-list' %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+  <p class="small text-muted mt-2 mb-0"><strong>Apply &amp; Start</strong> = select pannunga, idha kudunga → Locust udane start aagum, Live Monitor page-la logs + charts live-a theriyum. Draft = vechutu apram detail page-la Start pannalam.</p>
+</form>
+</div></div>
+<div class="alert alert-light border mt-3 small mb-0">
+  Pilot path: <strong>HRMS Apply Flow</strong> + <strong>HRMS All 300</strong> group + 20 users → then 50 → 100 → 200.
+  Production environments require the explicit confirmation checkbox on the execution page.
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var envId = "{{ console_environment.pk|default:'' }}";
+  var searchInput = document.getElementById("employeeSearch");
+  var rows = Array.prototype.slice.call(document.querySelectorAll("#employeeTable tbody tr[data-search]"));
+  var checks = Array.prototype.slice.call(document.querySelectorAll(".emp-check"));
+  var counter = document.getElementById("selectedEmpCount");
+  var selectAll = document.getElementById("selectAllEmployees");
+
+  function refreshCount() {
+    var n = checks.filter(function (c) { return c.checked; }).length;
+    if (counter) counter.textContent = n + " selected";
+  }
+  function applyFilter() {
+    var q = (searchInput.value || "").trim().toLowerCase();
+    rows.forEach(function (row) {
+      var show = !q || row.getAttribute("data-search").indexOf(q) !== -1;
+      row.style.display = show ? "" : "none";
+    });
+  }
+  if (searchInput) {
+    searchInput.addEventListener("input", applyFilter);
+    searchInput.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+  }
+  checks.forEach(function (c) { c.addEventListener("change", refreshCount); });
+  if (selectAll) {
+    selectAll.addEventListener("change", function () {
+      var visible = rows.filter(function (r) { return r.style.display !== "none"; });
+      visible.forEach(function (row) {
+        var box = row.querySelector(".emp-check");
+        if (box) box.checked = selectAll.checked;
+      });
+      refreshCount();
+    });
+  }
+  refreshCount();
+
+  var modalEl = document.getElementById("consoleModal");
+  var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+  var titles = {login: "Login Test", logout: "Logout", expense: "Expense Apply", leave: "Leave Apply",
+                permission: "Permission Apply", onduty: "On-Duty (OD) Apply",
+                manufacturing_mo: "MO List (read)", manufacturing_wo: "Work Orders (read)",
+                manufacturing_bom: "BOM List (read)", manufacturing_stock: "Stock (read)"};
+  var descs = {
+    login: "Selected employees ellarum avanga own ID + App Password-oda Odoo login pannuvanga. Odoo match panna login success → Session Logged In aagum, illana fail — log varum.",
+    logout: "Selected employees oda Odoo session close aagum → Session Logged Out aayidum. Apram Expense/Leave apply panna mudiyadhu — marubadiyum Login Test pannunga.",
+    expense: "Selected employees login success aana, ovvoruththarum-ku expense Odoo-la apply aagum. Reason + amount kekkum.",
+    leave: "Selected employees login success aana, leave apply aagum. Reason + leave type kekkum.",
+    permission: "Selected employees login success aana, permission apply aagum. Reason kekkum.",
+    onduty: "Selected employees login success aana, OD apply aagum. Reason (purpose) + destination kekkum.",
+    manufacturing_mo: "Selected employees ellaam ovvoruththarum own credentials-oda Odoo web login panni, MO list read pannuvanga. Records count + delay log varum. (Read-only — MO create/modify illa.)",
+    manufacturing_wo: "Work Orders list read pannuvanga (own login). Records count + delay log varum.",
+    manufacturing_bom: "BOM list read pannuvanga (own login). Records count + delay log varum.",
+    manufacturing_stock: "Stock quantities read pannuvanga (own login). Records count + delay log varum."
+  };
+  var currentAction = "login";
+
+  function showRow(id, show) { document.getElementById(id).classList.toggle("d-none", !show); }
+  function fetchReference(kind, selectEl) {
+    if (!envId || selectEl.dataset.loaded === kind) return;
+    selectEl.dataset.loaded = kind;
+    fetch("/api/executions/console/reference-data/?environment=" + envId + "&kind=" + kind,
+          {credentials: "same-origin", headers: {"Accept": "application/json"}})
+      .then(function (r) { return r.json(); })
+      .then(function (payload) {
+        var items = (payload.data && payload.data.items) || [];
+        items.forEach(function (item) {
+          var opt = document.createElement("option");
+          opt.value = item.id; opt.textContent = item.name;
+          selectEl.appendChild(opt);
+        });
+      }).catch(function () {});
+  }
+
+  document.querySelectorAll(".js-console-action").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var n = checks.filter(function (c) { return c.checked; }).length;
+      if (!n) { window.showToast("Select employees", "Modhal-la employees-a checkbox select pannunga.", "warning"); return; }
+      currentAction = btn.getAttribute("data-action");
+      document.getElementById("consoleModalTitle").textContent = titles[currentAction] + " — " + n + " employee(s)";
+      document.getElementById("consoleModalDesc").textContent = descs[currentAction];
+      showRow("rowReason", currentAction !== "login" && currentAction !== "logout" && currentAction.indexOf("manufacturing_") !== 0);
+      showRow("rowAmount", currentAction === "expense");
+      showRow("rowCategory", currentAction === "expense");
+      showRow("rowLeaveType", currentAction === "leave");
+      showRow("rowDestination", currentAction === "onduty");
+      showRow("rowDate", currentAction !== "login" && currentAction !== "logout" && currentAction.indexOf("manufacturing_") !== 0);
+      var dateInput = document.getElementById("mDate");
+      if (!dateInput.value) dateInput.value = new Date().toISOString().slice(0, 10);
+      if (currentAction === "expense") fetchReference("expense-categories", document.getElementById("mCategory"));
+      if (currentAction === "leave") fetchReference("leave-types", document.getElementById("mLeaveType"));
+      modal.show();
+    });
+  });
+
+  document.getElementById("consoleModalSubmit").addEventListener("click", function () {
+    var reason = document.getElementById("mReason").value.trim();
+    if (currentAction !== "login" && currentAction !== "logout" && currentAction.indexOf("manufacturing_") !== 0 && !reason) {
+      window.showToast("Reason venum", "Reason type pannitu Submit pannunga.", "warning");
+      return;
+    }
+    document.getElementById("cfAction").value = currentAction;
+    document.getElementById("cfReason").value = reason;
+    document.getElementById("cfAmount").value = document.getElementById("mAmount").value || "100";
+    document.getElementById("cfCategory").value = document.getElementById("mCategory").value;
+    document.getElementById("cfLeaveType").value = document.getElementById("mLeaveType").value;
+    document.getElementById("cfDestination").value = document.getElementById("mDestination").value;
+    document.getElementById("cfDate").value = document.getElementById("mDate").value;
+    modal.hide();
+    document.getElementById("consoleForm").submit();
+  });
+
+  // Quick-fill: 300 virtual users spawned in 1 second (spawn rate 300/s).
+  var quick300Btn = document.getElementById("quick300Btn");
+  if (quick300Btn) {
+    quick300Btn.addEventListener("click", function () {
+      var preset = document.getElementById("id_vu_preset");
+      var custom = document.getElementById("id_user_count_custom");
+      var spawn = document.getElementById("id_spawn_rate");
+      if (preset) preset.value = "300";
+      if (custom) custom.value = "";
+      if (spawn) { spawn.value = "300"; spawn.focus(); }
+      window.showToast("300 in 1 sec", "Virtual users = 300, Spawn rate = 300/s set aachu. Ipo Apply & Start kudunga.", "success");
+    });
+  }
+})();
+</script>
+{% endblock %}

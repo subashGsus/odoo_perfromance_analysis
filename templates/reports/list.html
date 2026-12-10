@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Reports · Odoo Performance Platform{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div><h1 class="h4 mb-1">Reports</h1>
+  <p class="text-muted mb-0">PDF / Excel / CSV from measured results only. No credentials are ever included.</p></div>
+  {% if can_generate %}<a href="{% url 'reports-compare' %}" class="btn btn-outline-primary"><i class="bi bi-arrow-left-right"></i> Compare Executions</a>{% endif %}
+</div>
+
+{% if can_generate %}
+<div class="card shadow-sm mb-3"><div class="card-header bg-white">Generate report for one execution</div><div class="card-body">
+<form method="post" action="{% url 'reports-generate' %}" class="js-loading-form" novalidate>
+  {% csrf_token %}
+  <div class="row g-3 align-items-end">
+    <div class="col-md-4"><label for="id_execution" class="form-label">Execution</label>{{ generate_form.execution }}{{ generate_form.execution.errors }}<div class="form-text">{{ generate_form.execution.help_text }}</div></div>
+    <div class="col-md-3"><label for="id_report_type" class="form-label">Report type</label>{{ generate_form.report_type }}{{ generate_form.report_type.errors }}</div>
+    <div class="col-md-2"><label for="id_format" class="form-label">Format</label>{{ generate_form.format }}{{ generate_form.format.errors }}</div>
+    <div class="col-md-3"><label for="id_title" class="form-label">Title (optional)</label>{{ generate_form.title }}{{ generate_form.title.errors }}</div>
+  </div>
+  <div class="mt-3"><button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-file-earmark-text"></i> Generate Report</button></div>
+</form>
+</div></div>
+{% endif %}
+
+<div class="card shadow-sm"><div class="card-body">
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Generated</th><th>Title</th><th>Type</th><th>Format</th><th>Status</th><th>By</th><th class="text-end">Download</th></tr></thead>
+    <tbody>
+    {% for r in reports %}
+      <tr><td class="text-nowrap">{{ r.created_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ r.title }}<div class="small text-muted">{{ r.filename }}</div></td>
+      <td><span class="badge bg-light text-dark border">{{ r.get_report_type_display }}</span></td>
+      <td><span class="badge {% if r.format == 'pdf' %}bg-danger{% elif r.format == 'xlsx' %}bg-success{% else %}bg-secondary{% endif %}">{{ r.format|upper }}</span></td>
+      <td>{% if r.status == 'generated' %}<span class="badge bg-success">generated</span>{% else %}<span class="badge bg-danger">failed</span><div class="small text-danger">{{ r.error_message|truncatechars:120 }}</div>{% endif %}</td>
+      <td>{{ r.generated_by.username|default:"—" }}</td>
+      <td class="text-end">{% if r.status == 'generated' and can_download %}<a class="btn btn-sm btn-primary" href="{% url 'api-report-download' r.pk %}"><i class="bi bi-download"></i> Download</a>{% else %}—{% endif %}</td></tr>
+    {% empty %}
+      <tr><td colspan="7" class="text-center text-muted py-4">No reports yet — generate one above.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if is_paginated %}
+  <nav class="mt-3"><ul class="pagination mb-0">
+    {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+    {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+  </ul></nav>
+  {% endif %}
+</div></div>
+{% endblock %}

@@ -1,0 +1,76 @@
+"""Verified HRMS endpoint catalog (read from kankriya_hrms controllers, Stage 1).
+
+Placeholders substituted per virtual user at run time:
+{{employee_code}} {{password}} {{date}} {{leave_type_id}} {{expense_category_id}}
+{{slip_id}} {{task_id}} {{policy_id}}
+
+Entries with requires_odoo_deployment=True ship in
+odoo_side/kankriya_hrms/controllers/hrms_expense_api.py (Stage 4) and stay
+INACTIVE until that file is deployed to Odoo and the endpoint is activated.
+"""
+# (name, category, method, path, auth_method, request_body, query_params, expected_status, requires_deploy, description)
+HRMS_CATALOG = [
+    ("App Login", "Auth", "POST", "/api/v1/hrms/auth/login", "none",
+     {"employee_code": "{{employee_code}}", "password": "{{password}}"}, {}, 200, False,
+     "Employee-code + App Password login; returns per-user Bearer token (7 days, one token per employee)."),
+    ("App Current User (me)", "Auth", "GET", "/api/v1/hrms/auth/me", "employee_token", {}, {}, 200, False,
+     "Validates Bearer token; returns employee profile."),
+    ("App Logout", "Auth", "POST", "/api/v1/hrms/auth/logout", "employee_token", {}, {}, 200, False,
+     "Clears the employee's token server-side."),
+    ("Employee Profile", "Employee", "GET", "/api/v1/hrms/profile", "employee_token", {}, {}, 200, False,
+     "Full app profile incl. work location, manager, masked statutory fields."),
+    ("Leave Balance", "Leave", "GET", "/api/v1/hrms/leaves/balance", "employee_token", {}, {}, 200, False,
+     "Per-type allocated/used/balance for the token employee."),
+    ("List My Leaves", "Leave", "GET", "/api/v1/hrms/leaves", "employee_token", {}, {}, 200, False,
+     "Own latest 50 leave requests."),
+    ("Apply Leave", "Leave", "POST", "/api/v1/hrms/leaves/apply", "employee_token",
+     {"leave_type_id": "{{leave_type_id}}", "date_from": "{{date}}", "date_to": "{{date}}",
+      "reason": "LOADTEST leave"}, {}, 200, False, "Creates hr.leave for the token employee."),
+    ("List My Permissions", "Permission", "GET", "/api/v1/hrms/permissions", "employee_token", {}, {}, 200, False,
+     "Own latest 50 permission requests."),
+    ("Apply Permission", "Permission", "POST", "/api/v1/hrms/permissions/apply", "employee_token",
+     {"date": "{{date}}", "start_time": 10.5, "expected_return": 15.5, "reason": "LOADTEST permission"}, {}, 200, False,
+     "Creates + submits hr.permission (float hours: 10:30 = 10.5)."),
+    ("List My OD", "OD", "GET", "/api/v1/hrms/onduty", "employee_token", {}, {}, 200, False,
+     "Own latest 50 on-duty requests."),
+    ("Apply OD", "OD", "POST", "/api/v1/hrms/onduty/apply", "employee_token",
+     {"date": "{{date}}", "destination": "Client Site", "purpose": "LOADTEST visit"}, {}, 200, False,
+     "Creates + submits hr.onduty."),
+    ("Attendance History", "Attendance", "GET", "/api/v1/hrms/attendance", "employee_token", {},
+     {"month": "{{month}}", "year": "{{year}}"}, 200, False, "Own monthly attendance + late summary."),
+    ("Attendance Punch", "Attendance", "POST", "/api/v1/hrms/attendance/punch", "employee_token", {}, {}, 200, False,
+     "Toggles check-in/out for the token employee (singleton daily state — smoke runs only)."),
+    ("List Payslips", "Payroll", "GET", "/api/v1/hrms/payslips", "employee_token", {}, {}, 200, False,
+     "Own validated/done/paid payslips (max 24)."),
+    ("Payslip PDF", "Payroll", "GET", "/api/v1/hrms/payslips/{{slip_id}}/pdf", "employee_token", {}, {}, 200, False,
+     "Binary PDF; 404 unless the slip belongs to the token employee (security negative test)."),
+    ("List HR Tasks", "Employee", "GET", "/api/v1/hrms/tasks", "employee_token", {}, {}, 200, False,
+     "HR tasks assigned to the token employee."),
+    ("Update HR Task", "Employee", "PATCH", "/api/v1/hrms/tasks/{{task_id}}", "employee_token",
+     {"status": "in_progress", "completion_remarks": "LOADTEST"}, {}, 200, False,
+     "Updates own HR task status/remarks (404 if not assigned)."),
+    ("List My Grievances", "Employee", "GET", "/api/v1/hrms/grievances", "employee_token", {}, {}, 200, False,
+     "Own grievances."),
+    ("Submit Grievance", "Employee", "POST", "/api/v1/hrms/grievances/submit", "employee_token",
+     {"category": "other", "description": "LOADTEST grievance"}, {}, 200, False, "Creates hr.grievance."),
+    ("List My Resignation", "Employee", "GET", "/api/v1/hrms/resignation", "employee_token", {}, {}, 200, False,
+     "Own resignation records."),
+    ("Submit Resignation", "Employee", "POST", "/api/v1/hrms/resignation/submit", "employee_token",
+     {"reason": "LOADTEST"}, {}, 200, False, "Creates hr.resignation."),
+    ("List Policies", "Employee", "GET", "/api/v1/hrms/policies", "employee_token", {}, {}, 200, False,
+     "Active policy documents + own ack state."),
+    ("Acknowledge Policy", "Employee", "POST", "/api/v1/hrms/policies/{{policy_id}}/ack", "employee_token", {}, {}, 200, False,
+     "Acknowledges a policy for the token employee."),
+    ("My Notifications", "Custom", "GET", "/api/v1/hrms/notifications", "employee_token", {}, {}, 200, False,
+     "Latest 25 mail messages addressed to the token employee."),
+    # --- Stage-4 Odoo expense API (odoo_side/hrms_expense_api.py) — inactive until deployed ---
+    ("List Expense Categories", "Expense", "GET", "/api/v1/hrms/expense-categories", "employee_token", {}, {}, 200, True,
+     "Expense-usable products (can_be_expensed). REQUIRES Stage-4 Odoo file deployed."),
+    ("Apply Expense", "Expense", "POST", "/api/v1/hrms/expenses/apply", "employee_token",
+     {"description": "LOADTEST expense", "date": "{{date}}", "category_id": "{{expense_category_id}}",
+      "amount": 100}, {}, 200, True, "Creates hr.expense + submits. REQUIRES Stage-4 Odoo file deployed."),
+    ("List My Expenses", "Expense", "GET", "/api/v1/hrms/expenses", "employee_token", {}, {}, 200, True,
+     "Own latest 50 expenses. REQUIRES Stage-4 Odoo file deployed."),
+    ("List Leave Types", "Leave", "GET", "/api/v1/hrms/leaves/types", "employee_token", {}, {}, 200, True,
+     "Leave type dropdown (id/name). REQUIRES Stage-4 Odoo file deployed."),
+]

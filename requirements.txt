@@ -1,0 +1,31 @@
+# Odoo Performance Platform — Python dependencies (Ubuntu server: pip install -r requirements.txt)
+# Stage 2 installs the foundation subset; load/browser/report deps are used from Stage 5 onwards
+# (all are pinned here now so the environment contract is fixed early).
+
+Django>=5.2,<5.3
+djangorestframework>=3.16,<3.17
+django-filter>=24.1
+psycopg[binary]>=3.2,<3.3
+cryptography>=43
+python-dotenv>=1.0,<2
+
+# Background jobs (Redis broker in production; eager mode locally on Windows — see Stage 2 decision D7)
+celery[redis]>=5.4,<5.5
+redis>=5.0
+
+# Load engine + browser testing (Stages 5-6)
+locust>=2.32
+playwright>=1.49
+
+# API testing + reports (Stages 4/7)
+requests>=2.32
+httpx>=0.28
+openpyxl>=3.1
+reportlab>=4.2
+
+# Production WSGI server (Ubuntu)
+gunicorn>=23
+
+# Tests
+pytest>=8.0,<9.0
+pytest-django>=4.9
