@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Results · Odoo Performance Platform{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div><h1 class="h4 mb-1">Execution Results</h1>
+  <p class="text-muted mb-0">{{ execution.config_snapshot.scenario_name|default:"—" }} · {{ execution.config_snapshot.environment_name }} ·
+  status <span class="badge bg-secondary">{{ execution.get_status_display }}</span></p></div>
+  <div class="d-flex gap-2 flex-wrap">
+    <button type="button" class="btn btn-danger js-gen-report" data-format="pdf"><i class="bi bi-filetype-pdf"></i> PDF</button>
+    <button type="button" class="btn btn-success js-gen-report" data-format="xlsx"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+    <button type="button" class="btn btn-secondary js-gen-report" data-format="csv"><i class="bi bi-filetype-csv"></i> CSV</button>
+    <a class="btn btn-outline-danger" href="{% url 'monitoring-execution-issues' execution.pk %}"><i class="bi bi-bug"></i> Bottleneck Issues</a>
+    <a class="btn btn-outline-secondary" href="{% url 'execution-detail' execution.pk %}">Back to detail</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Planned / spawned / authenticated</div><div class="h5">{{ execution.planned_users }} / {{ execution.spawned_users }} / {{ execution.authenticated_users }}</div></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Login success / failures</div><div class="h5">{{ execution.login_success }} / {{ execution.login_failures }}</div></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Total requests / errors</div><div class="h5">{{ execution.total_requests }} / {{ execution.total_errors }}</div></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted small">Finished</div><div class="h6">{{ execution.finished_at|date:"Y-m-d H:i:s"|default:"— (still running or not started)" }}</div></div></div></div>
+</div>
+
+{% if failed_logins %}
+<div class="alert alert-danger shadow-sm">
+  <strong>{{ failed_logins|length }} virtual user(s) failed authentication:</strong>
+  {% for u in failed_logins %}<span class="badge bg-danger me-1">{{ u.employee_code }} ({{ u.login_error_kind|default:"auth" }})</span>{% endfor %}
+</div>
+{% endif %}
+
+<h2 class="h6 mt-4">Module-wise summary (HRMS vs Manufacturing)</h2>
+<div class="card shadow-sm mb-3"><div class="card-body">
+  {% if module_summary %}<table class="table table-sm mb-0"><thead><tr><th>Module</th><th>Requests</th><th>Errors</th><th>Error %</th><th>Weighted avg ms</th></tr></thead><tbody>
+  {% for mod, agg in module_summary.items %}<tr><td>{{ mod }}</td><td>{{ agg.requests }}</td><td>{{ agg.errors }}</td><td>{{ agg.error_rate }}</td><td>{{ agg.avg_ms|default:"—" }}</td></tr>{% endfor %}
+  </tbody></table>{% else %}<p class="text-muted mb-0 small">No measured results yet.</p>{% endif %}
+</div></div>
+
+<h2 class="h6 mt-4">API-wise performance (percentiles from measured responses)</h2>
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>Endpoint</th><th>Module</th><th>Req</th><th>Err</th><th>Timeouts</th><th>Avg ms</th><th>P50</th><th>P90</th><th>P95</th><th>P99</th><th>Min–Max</th></tr></thead>
+    <tbody>
+    {% for r in api_results %}
+      <tr><td><code class="small">{{ r.method }} {{ r.path_label }}</code></td><td>{{ r.module }}</td><td>{{ r.requests }}</td>
+      <td>{% if r.errors %}<span class="badge bg-danger">{{ r.errors }} ({{ r.error_rate }}%)</span>{% else %}0{% endif %}</td>
+      <td>{{ r.timeouts }}</td><td>{{ r.avg_ms|floatformat:0|default:"—" }}</td><td>{{ r.p50_ms|floatformat:0|default:"—" }}</td>
+      <td>{{ r.p90_ms|floatformat:0|default:"—" }}</td><td><strong>{{ r.p95_ms|floatformat:0|default:"—" }}</strong></td>
+      <td>{{ r.p99_ms|floatformat:0|default:"—" }}</td><td class="small">{{ r.min_ms|floatformat:0|default:"—" }}–{{ r.max_ms|floatformat:0|default:"—" }}</td></tr>
+    {% empty %}<tr><td colspan="11" class="text-center text-muted py-3">No API results yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div></div>
+
+<h2 class="h6 mt-4">User-wise results (each VU authenticated individually)</h2>
+<div class="card shadow-sm"><div class="card-body">
+  <div class="table-responsive" style="max-height:420px; overflow-y:auto;"><table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>Employee code</th><th>Login</th><th>Requests</th><th>Errors</th></tr></thead>
+    <tbody>
+    {% for u in user_results %}
+      <tr><td>{{ u.employee_code }}</td>
+      <td>{% if u.login_ok %}<span class="badge bg-success">ok</span>{% else %}<span class="badge bg-danger">{{ u.login_error_kind|default:"failed" }}</span>{% endif %}</td>
+      <td>{{ u.requests_count }}</td><td>{{ u.errors_count }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="text-center text-muted py-3">No per-user results yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <p class="small text-muted mt-2 mb-0">Generate a full PDF/Excel/CSV report with the buttons above (all report types live under <a href="{% url 'reports-list' %}">Reports</a>).</p>
+</div></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll(".js-gen-report").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    btn.disabled = true;
+    window.apiFetch("/api/reports/generate/", {method: "POST", body: JSON.stringify({
+      execution: "{{ execution.pk }}", report_type: "execution_summary", format: btn.getAttribute("data-format")})})
+      .then(function (payload) {
+        window.showToast("Report generated", payload.data.filename, "success");
+        window.open("/api/reports/" + payload.data.id + "/download/", "_blank");
+      })
+      .catch(function () {})
+      .finally(function () { btn.disabled = false; });
+  });
+});
+</script>
+{% endblock %}

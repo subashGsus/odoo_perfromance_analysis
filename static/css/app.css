@@ -1,0 +1,31 @@
+/* Odoo Performance Platform — layout (Bootstrap 5 base) */
+:root { --sidebar-width: 248px; }
+
+body { background: #f6f8fb; }
+
+.sidebar {
+  position: fixed; inset: 0 auto 0 0; width: var(--sidebar-width);
+  background: #0f2a43; color: #dbe7f3; z-index: 1030;
+  display: flex; flex-direction: column; overflow-y: auto;
+  transition: margin-left .2s ease;
+}
+.sidebar-brand { padding: 1rem; font-weight: 600; color: #fff; border-bottom: 1px solid rgba(255,255,255,.12); }
+.sidebar-nav .nav-link { color: #dbe7f3; border-radius: .375rem; margin: .15rem .5rem; padding: .45rem .6rem; }
+.sidebar-nav .nav-link:hover { background: rgba(255,255,255,.08); color: #fff; }
+.sidebar-nav .nav-link.active { background: #1b6ac9; color: #fff; }
+.sidebar-heading { padding: .8rem 1rem .25rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: #7fa3c4; }
+.sidebar-footer { margin-top: auto; border-top: 1px solid rgba(255,255,255,.12); }
+
+.content-wrapper { margin-left: var(--sidebar-width); min-height: 100vh; transition: margin-left .2s ease; }
+body.sidebar-collapsed .sidebar { margin-left: calc(-1 * var(--sidebar-width)); }
+body.sidebar-collapsed .content-wrapper { margin-left: 0; }
+@media (max-width: 992px) {
+  .sidebar { margin-left: calc(-1 * var(--sidebar-width)); }
+  .content-wrapper { margin-left: 0; }
+  body.sidebar-collapsed .sidebar { margin-left: 0; }
+}
+
+.auth-body { background: linear-gradient(135deg, #0f2a43, #1b6ac9); }
+.topbar { z-index: 1020; }
+.breadcrumb { font-size: .9rem; }
+.card { border-radius: .6rem; }

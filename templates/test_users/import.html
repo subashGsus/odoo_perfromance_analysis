@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Import Test Users · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="Import Test Users" subtitle="CSV or Excel. Duplicates in file and missing passwords are reported row-wise; re-import updates existing codes." %}
+
+{% if result %}
+<div class="alert {% if result.errors %}alert-warning{% else %}alert-success{% endif %} shadow-sm">
+  <strong>{{ result.dry_run|yesno:"Dry-run result: nothing was saved.,Import finished." }}</strong>
+  Environment: {{ result.environment }} · Rows: {{ result.total_rows }} · Created: {{ result.created }} · Updated: {{ result.updated }} · Errors: {{ result.errors|length }}
+</div>
+{% if result.errors %}
+<div class="card shadow-sm mb-3"><div class="card-header bg-white">Row errors</div><div class="card-body">
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>Row</th><th>Employee ID</th><th>Message</th></tr></thead>
+    <tbody>{% for e in result.errors %}<tr><td>{{ e.row }}</td><td>{{ e.code|default:"—" }}</td><td>{{ e.message }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div></div>
+{% endif %}
+{% endif %}
+
+<div class="card shadow-sm"><div class="card-body">
+<form method="post" enctype="multipart/form-data" class="js-loading-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-md-6"><label for="id_environment" class="form-label">Environment <span class="text-danger">*</span></label>{{ form.environment }}{{ form.environment.errors }}</div>
+    <div class="col-md-6"><label for="id_import_file" class="form-label">File (CSV/Excel) <span class="text-danger">*</span></label>{{ form.import_file }}{{ form.import_file.errors }}<div class="form-text">{{ form.import_file.help_text }}</div></div>
+    <div class="col-12"><div class="form-check">{{ form.dry_run }} <label class="form-check-label" for="id_dry_run">Dry run first (recommended: validate, then uncheck to save)</label></div></div>
+  </div>
+  <div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-upload"></i> Run Import</button>
+    <a href="{% url 'test-user-list' %}" class="btn btn-outline-secondary">Back to list</a>
+  </div>
+</form>
+<div class="alert alert-light border mt-4 mb-0 small">
+  Expected columns: <code>Employee Name, Email, Phone Number, Employee ID, App Password, Odoo ID, Status</code>
+  (the HR file for ANM001…ANM300). Each employee keeps their <strong>own different password</strong> — stored encrypted, never exported.
+</div>
+</div></div>
+{% endblock %}

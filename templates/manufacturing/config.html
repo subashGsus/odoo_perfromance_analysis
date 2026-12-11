@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Manufacturing Configuration · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="Manufacturing Configuration" subtitle="Read-mostly workflows via Odoo web session. Real production orders are never completed or modified by tests." %}
+
+<div class="row g-3 mb-3">
+  <div class="col-md-8"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="text-muted small mb-1"><i class="bi bi-collection"></i> Manufacturing scenarios</div>
+    {% for s in scenarios %}<div class="mb-1"><a href="{% url 'scenario-builder' s.pk %}">{{ s.name }}</a> <span class="badge bg-light text-dark border">{{ s.step_count }} steps</span> <span class="small text-muted">{{ s.execution_type }}</span></div>
+    {% empty %}<p class="text-muted mb-0 small">No manufacturing scenarios yet — run <code>seed_scenarios</code>.</p>{% endfor %}
+  </div></div></div>
+  <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="text-muted small mb-2"><i class="bi bi-shield-check"></i> Safety rules</div>
+    <ul class="small mb-0">
+      <li>MO / Work Order flows are <strong>list/search/read</strong> in the pilot.</li>
+      <li>Any future write uses <strong>TEST-tagged</strong> records only, with a cleanup strategy.</li>
+      <li>Production-type environments stay write-blocked unless explicitly confirmed (§15).</li>
+    </ul>
+  </div></div></div>
+</div>
+
+<div class="card shadow-sm"><div class="card-header bg-white">Manufacturing endpoints in registry (if any)</div><div class="card-body">
+  <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>Method</th><th>Path</th><th>Category</th><th>Status</th></tr></thead>
+    <tbody>{% for e in endpoints %}
+      <tr><td><span class="badge bg-primary">{{ e.method }}</span></td><td><code>{{ e.path }}</code></td><td>{{ e.module }}</td>
+      <td>{% if e.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="4" class="text-center text-muted py-3">None seeded yet (Manufacturing preset uses custom web paths until registry discovery populates mrp endpoints).</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div></div>
+{% endblock %}

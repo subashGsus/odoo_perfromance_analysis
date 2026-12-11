@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Not found · Odoo Performance Platform{% endblock %}
+{% block content %}
+<div class="alert alert-warning shadow-sm">
+  <h1 class="h5"><i class="bi bi-exclamation-triangle"></i> Page not found</h1>
+  <p class="mb-2">The requested page does not exist.</p>
+  <a href="{% url 'dashboard' %}" class="btn btn-primary btn-sm">Go to dashboard</a>
+</div>
+{% endblock %}
+{% block anonymous_content %}
+<div class="container py-5"><div class="alert alert-warning">
+  <h1 class="h5">Page not found</h1>
+  <p><a href="{% url 'login' %}">Sign in</a> to continue.</p>
+</div></div>
+{% endblock %}

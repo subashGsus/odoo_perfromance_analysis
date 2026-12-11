@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Environments · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="Odoo Environments" subtitle="Registered Odoo targets (local, staging, odoo.sh). Only registered environments can be tested." action_url="/environments/new/" action_label="New Environment" %}
+
+<div class="card shadow-sm"><div class="card-body">
+  <form method="get" class="row g-2 mb-3" role="search">
+    <div class="col-md-4"><input type="search" name="q" value="{{ search_query }}" class="form-control" placeholder="Search name, project, URL, DB…"></div>
+    <div class="col-md-3">
+      <select name="env_type" class="form-select">
+        <option value="">All types</option>
+        {% for value, label in env_types %}<option value="{{ value }}" {% if env_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-auto"><button type="submit" class="btn btn-outline-primary"><i class="bi bi-search"></i> Search</button></div>
+    {% if search_query or env_type %}<div class="col-md-auto"><a href="{% url 'environment-list' %}" class="btn btn-outline-secondary">Clear</a></div>{% endif %}
+  </form>
+
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Name</th><th>Project</th><th>Base URL</th><th>Type</th><th>Connection</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+    {% for env in environments %}
+      <tr>
+        <td><a href="{% url 'environment-detail' env.pk %}">{{ env.name }}</a></td>
+        <td>{{ env.project|default:"—" }}</td>
+        <td class="text-break">{{ env.base_url }}</td>
+        <td><span class="badge bg-secondary">{{ env.env_type }}</span></td>
+        <td>{% if env.connection_status == 'ok' %}<span class="badge bg-success">OK</span>
+            {% elif env.connection_status == 'failed' %}<span class="badge bg-danger">Failed</span>
+            {% else %}<span class="badge bg-warning text-dark">Not tested</span>{% endif %}
+            {% if env.last_tested_at %}<div class="small text-muted">{{ env.last_tested_at|date:"Y-m-d H:i" }}</div>{% endif %}</td>
+        <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'environment-detail' env.pk %}">Open</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="text-center text-muted py-4">No environments yet. Create the local Odoo environment first.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+
+  {% if is_paginated %}
+  <nav class="mt-3"><ul class="pagination mb-0">
+    {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ search_query|urlencode }}&env_type={{ env_type }}&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+    {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?q={{ search_query|urlencode }}&env_type={{ env_type }}&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+  </ul></nav>
+  {% endif %}
+</div></div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}API Docs · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="API Documentation" subtitle="All platform APIs are DRF APIView classes. Envelope: {success, message, data, errors}. Pagination: ?page=&page_size= (max 200). Auth: Django session (CSRF on writes). Rate limits: anon 30/min, user 300/min." %}
+
+{% for section in sections %}
+<div class="card shadow-sm mb-3"><div class="card-header bg-white"><strong>{{ section.title }}</strong></div><div class="card-body">
+  <table class="table table-sm align-middle mb-0">
+    <thead><tr><th style="width:16%">Method</th><th style="width:44%">Path</th><th>Description</th></tr></thead>
+    <tbody>
+    {% for method, path, desc in section.items %}
+      <tr>
+        <td>{% if method == 'GET' %}<span class="badge bg-success">{{ method }}</span>
+            {% elif method == 'POST' %}<span class="badge bg-primary">{{ method }}</span>
+            {% elif method == 'PUT' %}<span class="badge bg-warning text-dark">{{ method }}</span>
+            {% else %}<span class="badge bg-secondary">{{ method }}</span>{% endif %}</td>
+        <td><code class="small">{{ path }}</code></td>
+        <td class="small">{{ desc }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% endfor %}
+
+<div class="alert alert-light border small">
+  **Odoo-side APIs** your employees use (Bearer tokens) are documented in
+  <code>docs/API_SPECIFICATION.md</code> — 28 routes (24 existing + 4 expense/leaves-types).
+  Manufacturing reads use <code>/web/dataset/call_kw/...</code> inside the console actions.
+</div>
+{% endblock %}

@@ -1,0 +1,6 @@
+employee_code,line,action,ok,error
+ANM001,2,updated,yes,app_password_set=True login_ok=True
+ANM002,3,updated,yes,app_password_set=True login_ok=True
+ANM003,4,created,yes,app_password_set=True login_ok=True
+ANM004,5,created,yes,app_password_set=True login_ok=True
+ANM005,6,created,yes,app_password_set=True login_ok=True

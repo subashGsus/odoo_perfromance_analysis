@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Builder · {{ scenario.name }} · Odoo Performance Platform{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-1">
+  <div><h1 class="h4 mb-1">Scenario Builder</h1>
+  <p class="text-muted mb-0">{{ scenario.name }} · {{ scenario.module }} · {{ scenario.execution_type }}{% if scenario.is_preset %} · preset{% endif %}</p></div>
+  <a href="{% url 'scenario-list' %}" class="btn btn-outline-secondary">Back to scenarios</a>
+</div>
+<p class="small text-muted">Order = visual order (use ↑ ↓). Payloads are JSON templates; placeholders like
+<code>{{employee_code}}</code>, <code>{{password}}</code>, <code>{{date}}</code>, <code>{{leave_type_id}}</code>,
+<code>{{expense_category_id}}</code> are substituted per virtual user at run time (Stage 5).
+Choose a registry endpoint <em>or</em> a custom path.</p>
+
+<form method="post" id="builderForm" class="js-loading-form">
+  {% csrf_token %}
+  <div id="stepsContainer">
+  {% for row in step_rows %}
+    <div class="card shadow-sm mb-2 step-row">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong class="step-title">Step {{ forloop.counter }}</strong>
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-outline-secondary js-step-up"><i class="bi bi-arrow-up"></i></button>
+            <button type="button" class="btn btn-outline-secondary js-step-down"><i class="bi bi-arrow-down"></i></button>
+            <button type="button" class="btn btn-outline-danger js-step-remove"><i class="bi bi-trash"></i></button>
+          </div>
+        </div>
+        <div class="row g-2">
+          <div class="col-md-3"><label class="form-label">Step name</label>
+            <input type="text" class="form-control" name="step_name_{{ forloop.counter0 }}" value="{{ row.step.step_name }}"></div>
+          <div class="col-md-5"><label class="form-label">Registry endpoint</label>
+            <select class="form-select" name="step_endpoint_{{ forloop.counter0 }}">
+              <option value="">— custom path below —</option>
+              {% for e in endpoints %}<option value="{{ e.pk }}" {% if row.step.endpoint_id == e.pk %}selected{% endif %}>{{ e.method }} {{ e.path }}{% if not e.is_active %} (inactive){% endif %}</option>{% endfor %}
+            </select></div>
+          <div class="col-md-4"><label class="form-label">Custom path</label>
+            <input type="text" class="form-control" name="step_custom_path_{{ forloop.counter0 }}" value="{{ row.step.custom_path }}" placeholder="/web/dataset/…"></div>
+          <div class="col-md-2"><label class="form-label">Method</label>
+            <select class="form-select" name="step_method_{{ forloop.counter0 }}">
+              <option value="GET" {% if row.step.method == "GET" %}selected{% endif %}>GET</option>
+              <option value="POST" {% if row.step.method == "POST" %}selected{% endif %}>POST</option>
+              <option value="PATCH" {% if row.step.method == "PATCH" %}selected{% endif %}>PATCH</option>
+              <option value="PUT" {% if row.step.method == "PUT" %}selected{% endif %}>PUT</option>
+              <option value="DELETE" {% if row.step.method == "DELETE" %}selected{% endif %}>DELETE</option>
+            </select></div>
+          <div class="col-md-2"><label class="form-label">Expected status</label>
+            <input type="number" class="form-control" name="step_expected_{{ forloop.counter0 }}" value="{{ row.step.expected_status }}"></div>
+          <div class="col-md-2"><label class="form-label">Wait after (s)</label>
+            <input type="number" step="0.5" min="0" class="form-control" name="step_wait_{{ forloop.counter0 }}" value="{{ row.step.wait_seconds_after }}"></div>
+          <div class="col-md-2"><label class="form-label">Weight</label>
+            <input type="number" min="1" class="form-control" name="step_weight_{{ forloop.counter0 }}" value="{{ row.step.weight }}"></div>
+          <div class="col-md-2 d-flex align-items-end pb-1"><div class="form-check">
+            <input type="checkbox" class="form-check-input" name="step_enabled_{{ forloop.counter0 }}" id="enabled-{{ forloop.counter0 }}" {% if row.step.enabled %}checked{% endif %}>
+            <label class="form-check-label" for="enabled-{{ forloop.counter0 }}">Enabled</label></div></div>
+          <div class="col-md-6"><label class="form-label">Payload (JSON)</label>
+            <textarea class="form-control font-monospace" rows="3" name="step_payload_{{ forloop.counter0 }}">{{ row.payload_json }}</textarea></div>
+          <div class="col-md-6"><label class="form-label">Query params (JSON)</label>
+            <textarea class="form-control font-monospace" rows="3" name="step_query_{{ forloop.counter0 }}">{{ row.query_json }}</textarea></div>
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="alert alert-info" id="noStepsAlert">No steps yet — add your first step below.</div>
+  {% endfor %}
+  </div>
+
+  <template id="stepTemplate">
+    <div class="card shadow-sm mb-2 step-row">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong class="step-title">Step</strong>
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-outline-secondary js-step-up"><i class="bi bi-arrow-up"></i></button>
+            <button type="button" class="btn btn-outline-secondary js-step-down"><i class="bi bi-arrow-down"></i></button>
+            <button type="button" class="btn btn-outline-danger js-step-remove"><i class="bi bi-trash"></i></button>
+          </div>
+        </div>
+        <div class="row g-2">
+          <div class="col-md-3"><label class="form-label">Step name</label><input type="text" class="form-control" name="step_name___INDEX__"></div>
+          <div class="col-md-5"><label class="form-label">Registry endpoint</label>
+            <select class="form-select" name="step_endpoint___INDEX__"><option value="">— custom path below —</option>
+            {% for e in endpoints %}<option value="{{ e.pk }}">{{ e.method }} {{ e.path }}{% if not e.is_active %} (inactive){% endif %}</option>{% endfor %}</select></div>
+          <div class="col-md-4"><label class="form-label">Custom path</label><input type="text" class="form-control" name="step_custom_path___INDEX__" placeholder="/web/dataset/…"></div>
+          <div class="col-md-2"><label class="form-label">Method</label>
+            <select class="form-select" name="step_method___INDEX__">
+              <option value="GET">GET</option><option value="POST">POST</option><option value="PATCH">PATCH</option><option value="PUT">PUT</option><option value="DELETE">DELETE</option></select></div>
+          <div class="col-md-2"><label class="form-label">Expected status</label><input type="number" class="form-control" name="step_expected___INDEX__" value="200"></div>
+          <div class="col-md-2"><label class="form-label">Wait after (s)</label><input type="number" step="0.5" min="0" class="form-control" name="step_wait___INDEX__" value="0"></div>
+          <div class="col-md-2"><label class="form-label">Weight</label><input type="number" min="1" class="form-control" name="step_weight___INDEX__" value="1"></div>
+          <div class="col-md-2 d-flex align-items-end pb-1"><div class="form-check">
+            <input type="checkbox" class="form-check-input" name="step_enabled___INDEX__" id="enabled-__INDEX__" checked>
+            <label class="form-check-label" for="enabled-__INDEX__">Enabled</label></div></div>
+          <div class="col-md-6"><label class="form-label">Payload (JSON)</label><textarea class="form-control font-monospace" rows="3" name="step_payload___INDEX__">{}</textarea></div>
+          <div class="col-md-6"><label class="form-label">Query params (JSON)</label><textarea class="form-control font-monospace" rows="3" name="step_query___INDEX__">{}</textarea></div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <div class="d-flex gap-2 mt-3">
+    {% if can_manage %}
+    <button type="button" class="btn btn-outline-primary" id="addStepBtn"><i class="bi bi-plus-lg"></i> Add Step</button>
+    <button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-save"></i> Save Steps</button>
+    {% else %}
+    <span class="text-muted small">Read-only (you lack scenarios.manage).</span>
+    {% endif %}
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var container = document.getElementById("stepsContainer");
+  var template = document.getElementById("stepTemplate");
+  var nextIndex = container.querySelectorAll(".step-row").length;
+
+  function renumber() {
+    container.querySelectorAll(".step-row").forEach(function (row, pos) {
+      var title = row.querySelector(".step-title");
+      if (title) title.textContent = "Step " + (pos + 1);
+      row.querySelectorAll("[name]").forEach(function (field) {
+        field.name = field.name.replace(/_\d+$/, "_" + pos);
+      });
+    });
+    var alertBox = document.getElementById("noStepsAlert");
+    if (alertBox) alertBox.style.display = container.querySelectorAll(".step-row").length ? "none" : "";
+  }
+
+  function bindRow(row) {
+    var up = row.querySelector(".js-step-up"), down = row.querySelector(".js-step-down"), rm = row.querySelector(".js-step-remove");
+    if (up) up.addEventListener("click", function () { if (row.previousElementSibling) { container.insertBefore(row, row.previousElementSibling); renumber(); } });
+    if (down) down.addEventListener("click", function () { if (row.nextElementSibling) { container.insertBefore(row.nextElementSibling, row); renumber(); } });
+    if (rm) rm.addEventListener("click", function () { row.remove(); renumber(); });
+  }
+  container.querySelectorAll(".step-row").forEach(bindRow);
+
+  var addBtn = document.getElementById("addStepBtn");
+  if (addBtn && template) {
+    addBtn.addEventListener("click", function () {
+      var clone = template.content.firstElementChild.cloneNode(true);
+      clone.innerHTML = clone.innerHTML.replace(/__INDEX__/g, String(nextIndex++));
+      container.appendChild(clone);
+      bindRow(clone);
+      renumber();
+    });
+  }
+  renumber();
+})();
+</script>
+{% endblock %}

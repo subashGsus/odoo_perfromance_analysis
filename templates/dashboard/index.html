@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="Dashboard" subtitle="All numbers live from the platform database (measured only). Filter by environment / project / module / date." %}
+
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <form id="dashFilters" class="row g-2 align-items-end" onsubmit="return false;">
+    <div class="col-md-3"><label class="form-label" for="fEnv">Environment</label>
+      <select id="fEnv" class="form-select"><option value="">All environments</option></select></div>
+    <div class="col-md-2"><label class="form-label" for="fProject">Project</label>
+      <input id="fProject" type="text" class="form-control" placeholder="Project name"></div>
+    <div class="col-md-2"><label class="form-label" for="fModule">Module</label>
+      <select id="fModule" class="form-select"><option value="">All modules</option>
+        <option>HRMS</option><option>Manufacturing</option></select></div>
+    <div class="col-md-2"><label class="form-label" for="fFrom">From</label>
+      <input id="fFrom" type="date" class="form-control"></div>
+    <div class="col-md-2"><label class="form-label" for="fTo">To</label>
+      <input id="fTo" type="date" class="form-control"></div>
+    <div class="col-md-1"><button type="button" class="btn btn-primary w-100" id="dashApply"><i class="bi bi-funnel"></i> Apply</button></div>
+  </form>
+</div></div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="text-muted small"><i class="bi bi-hdd-network"></i> Odoo environments</div>
+    <div class="display-6" id="statEnvs">–</div><div class="small text-muted">registered targets</div></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="text-muted small"><i class="bi bi-person-badge"></i> Test users</div>
+    <div class="display-6" id="statTestUsers">–</div><div class="small text-muted">virtual identities</div></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="text-muted small"><i class="bi bi-diagram-3"></i> API endpoints</div>
+    <div class="display-6" id="statApis">–</div><div class="small text-muted"><span id="statApisActive">–</span> active</div></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="text-muted small"><i class="bi bi-bezier2"></i> Scenarios</div>
+    <div class="display-6" id="statScenarios">–</div><div class="small text-muted">reusable workflows</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="text-muted small"><i class="bi bi-play-circle"></i> Executions (total)</div>
+    <div class="display-6" id="statExecTotal">–</div>
+    <div class="small">Running <span id="statExecRunning">–</span> · OK <span id="statExecOk">–</span> · Failed <span id="statExecFailed">–</span></div>
+    <div class="small text-muted" id="executionsNote">Loading…</div></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="text-muted small"><i class="bi bi-stopwatch"></i> Avg response (weighted)</div>
+    <div class="display-6" id="statAvgMs">–</div><div class="small text-muted">worst P95: <span id="statWorstP95">–</span> ms</div></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="text-muted small"><i class="bi bi-speedometer2"></i> Throughput / errors</div>
+    <div class="display-6"><span id="statRps">–</span><span class="fs-6 text-muted"> req/s</span></div>
+    <div class="small">Error rate <span id="statErrRate">–</span>% · Login OK <span id="statLoginPct">–</span>%</div></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="text-muted small"><i class="bi bi-bug"></i> Open bottleneck issues</div>
+    <div class="display-6 text-danger" id="statIssues">–</div>
+    <div class="small"><a href="{% url 'monitoring-home' %}">Open analysis</a></div></div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card shadow-sm"><div class="card-header bg-white">Executions per day (14d trend)</div><div class="card-body">
+    <div id="executionsEmpty" class="alert alert-info mb-0">
+      <i class="bi bi-info-circle"></i> <span id="executionsEmptyText">No measured executions yet for these filters.</span>
+    </div>
+    <canvas id="trendChart" height="140" class="d-none"></canvas>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card shadow-sm"><div class="card-header bg-white">Recent activity</div><div class="card-body" style="max-height:300px; overflow-y:auto;">
+    <h3 class="h6">Recent executions</h3>
+    <div id="recentExecutions"><p class="text-muted small mb-2">Loading…</p></div>
+    <h3 class="h6 mt-3">Recent performance issues</h3>
+    <div id="recentIssues"><p class="text-muted small mb-0">Loading…</p></div>
+  </div></div></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var envSelect = document.getElementById("fEnv");
+  var trendChart = null;
+
+  function qs() {
+    var params = new URLSearchParams();
+    if (envSelect.value) params.set("environment", envSelect.value);
+    var project = document.getElementById("fProject").value.trim();
+    if (project) params.set("project", project);
+    var module = document.getElementById("fModule").value;
+    if (module) params.set("module", module);
+    var from = document.getElementById("fFrom").value;
+    if (from) params.set("from", from + "T00:00:00Z");
+    var to = document.getElementById("fTo").value;
+    if (to) params.set("to", to + "T23:59:59Z");
+    return params.toString();
+  }
+  function set(id, v) { var e2 = document.getElementById(id); if (e2) e2.textContent = v; }
+  function fmt(v, suffix) { return (v === null || v === undefined) ? "—" : v + (suffix || ""); }
+
+  function render(d) {
+    set("statEnvs", d.environments_total);
+    set("statTestUsers", d.test_users_total);
+    set("statApis", d.api_endpoints_total);
+    set("statApisActive", d.api_endpoints_active);
+    set("statScenarios", d.scenarios_total);
+    set("statExecTotal", d.executions_total);
+    set("statExecRunning", d.executions_running);
+    set("statExecOk", d.executions_successful);
+    set("statExecFailed", d.executions_failed);
+    set("statIssues", d.open_issues_total);
+    set("executionsNote", d.executions_note || "");
+    set("executionsEmptyText", d.executions_note || "");
+    var perf = d.performance || {};
+    set("statAvgMs", fmt(perf.avg_response_ms === null ? null : Math.round(perf.avg_response_ms), " ms"));
+    set("statWorstP95", fmt(perf.worst_p95_ms === null ? null : Math.round(perf.worst_p95_ms)));
+    set("statRps", fmt(perf.avg_rps));
+    set("statErrRate", fmt(perf.error_rate_pct));
+    set("statLoginPct", fmt(perf.login_success_pct));
+
+    // environment dropdown (keep selection)
+    var current = envSelect.value;
+    envSelect.innerHTML = '<option value="">All environments</option>';
+    (d.environments || []).forEach(function (env) {
+      var opt = document.createElement("option");
+      opt.value = env.id;
+      opt.textContent = env.name + " (" + env.connection_status + ")";
+      envSelect.appendChild(opt);
+    });
+    envSelect.value = current;
+
+    var hasExec = d.executions_total > 0;
+    document.getElementById("executionsEmpty").classList.toggle("d-none", hasExec);
+    var canvas = document.getElementById("trendChart");
+    canvas.classList.toggle("d-none", !hasExec);
+    if (hasExec && d.trend_14d && window.Chart) {
+      if (trendChart) trendChart.destroy();
+      trendChart = new Chart(canvas, {type: "bar", data: {labels: d.trend_14d.labels,
+        datasets: [{label: "Executions per day (measured)", data: d.trend_14d.counts, backgroundColor: "#1b6ac9"}]},
+        options: {responsive: true, scales: {y: {beginAtZero: true, ticks: {stepSize: 1}}}}});
+    }
+
+    var recExec = document.getElementById("recentExecutions");
+    recExec.innerHTML = "";
+    (d.recent_executions || []).forEach(function (e) {
+      var row = document.createElement("div");
+      row.className = "small mb-1";
+      var link = document.createElement("a");
+      link.href = "/executions/" + e.id + "/";
+      link.textContent = e.configuration || "Execution";
+      var badge = document.createElement("span");
+      badge.className = "badge " + (e.status === "completed" ? "bg-success" : e.status === "failed" ? "bg-danger" : "bg-secondary");
+      badge.textContent = e.status;
+      row.appendChild(link); row.appendChild(document.createTextNode(" ")); row.appendChild(badge);
+      row.appendChild(document.createTextNode(" · " + e.planned_users + " VU · " + e.total_requests + " req · " + e.created_at.slice(0, 16).replace("T", " ")));
+      recExec.appendChild(row);
+    });
+    if (!(d.recent_executions || []).length) recExec.innerHTML = '<p class="text-muted small mb-2">No executions for these filters.</p>';
+
+    var recIssues = document.getElementById("recentIssues");
+    recIssues.innerHTML = "";
+    (d.recent_issues || []).forEach(function (i) {
+      var row = document.createElement("div");
+      row.className = "small mb-1";
+      var badge = document.createElement("span");
+      badge.className = "badge " + (i.severity === "critical" ? "bg-danger" : "bg-warning text-dark");
+      badge.textContent = i.severity;
+      row.appendChild(badge);
+      row.appendChild(document.createTextNode(" " + i.title));
+      recIssues.appendChild(row);
+    });
+    if (!(d.recent_issues || []).length) recIssues.innerHTML = '<p class="text-muted small mb-0">No issues recorded.</p>';
+  }
+
+  function load() {
+    fetch("/api/dashboard/summary/?" + qs(), {credentials: "same-origin", headers: {"Accept": "application/json"}})
+      .then(function (r) { return r.json(); })
+      .then(function (payload) { render(payload.data || {}); })
+      .catch(function () { set("executionsNote", "Could not load summary."); });
+  }
+  document.getElementById("dashApply").addEventListener("click", load);
+  envSelect.addEventListener("change", load);
+  load();
+})();
+</script>
+{% endblock %}

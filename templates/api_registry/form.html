@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ endpoint.name|default:"New Endpoint" }} · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title=endpoint.name|default:"New Endpoint" subtitle="Path must start with /. Payload templates can use {{employee_code}} {{password}} {{date}} placeholders." %}
+<div class="card shadow-sm"><div class="card-body">
+<form method="post" class="js-loading-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-md-6"><label for="id_name" class="form-label">Name <span class="text-danger">*</span></label>{{ form.name }}{{ form.name.errors }}</div>
+    <div class="col-md-6"><label for="id_module" class="form-label">Module / category</label>{{ form.module }}{{ form.module.errors }}</div>
+    <div class="col-md-8"><label for="id_path" class="form-label">Path <span class="text-danger">*</span></label>{{ form.path }}{{ form.path.errors }}</div>
+    <div class="col-md-2"><label for="id_method" class="form-label">Method</label>{{ form.method }}{{ form.method.errors }}</div>
+    <div class="col-md-2"><label for="id_auth_method" class="form-label">Auth method</label>{{ form.auth_method }}{{ form.auth_method.errors }}</div>
+    <div class="col-md-4"><label for="id_environment" class="form-label">Environment</label>{{ form.environment }}{{ form.environment.errors }}<div class="form-text">Blank = global template</div></div>
+    <div class="col-md-2"><label for="id_expected_status" class="form-label">Expected status</label>{{ form.expected_status }}{{ form.expected_status.errors }}</div>
+    <div class="col-md-2"><label for="id_timeout_seconds" class="form-label">Timeout (s)</label>{{ form.timeout_seconds }}{{ form.timeout_seconds.errors }}</div>
+    <div class="col-md-2 d-flex align-items-end pb-2"><div class="form-check">{{ form.is_active }} <label class="form-check-label" for="id_is_active">Active</label></div></div>
+    <div class="col-12"><label for="id_description" class="form-label">Description</label>{{ form.description }}{{ form.description.errors }}</div>
+  </div>
+  <div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-save"></i> Save Endpoint</button>
+    <a href="{% url 'api-registry-list' %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+</div></div>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}API Test Cases · Odoo Performance Platform{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div><h1 class="h4 mb-1">API Test Cases</h1>
+  <p class="text-muted mb-0">Approved single/bulk executions against active registry endpoints. Results are measured live (status, latency, redacted excerpt).</p></div>
+  {% if can_run %}<a href="{% url 'api-test-case-create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New Test Case</a>{% endif %}
+</div>
+
+<div class="card shadow-sm"><div class="card-body">
+  <form method="get" class="row g-2 mb-3" role="search">
+    <div class="col-md-4"><input type="search" name="q" value="{{ search_query }}" class="form-control" placeholder="Search case name or endpoint path…"></div>
+    <div class="col-md-3"><select name="environment" class="form-select"><option value="">All environments</option>
+      {% for env in environments %}<option value="{{ env.pk }}" {% if selected_environment == env.pk|stringformat:'s' %}selected{% endif %}>{{ env.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-auto"><button type="submit" class="btn btn-outline-primary"><i class="bi bi-search"></i> Search</button></div>
+  </form>
+
+  {% if can_run %}
+  <div class="mb-3"><button type="button" class="btn btn-success" id="runBulkBtn"><i class="bi bi-play-fill"></i> Run Selected (<span id="selectedCount">0</span>)</button></div>
+  {% endif %}
+
+  <div id="bulkResults"></div>
+
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr>{% if can_run %}<th></th>{% endif %}<th>Case</th><th>Endpoint</th><th>Identity</th><th>Last run</th><th>Result</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+    {% for c in cases %}
+      <tr>
+        {% if can_run %}<td><input type="checkbox" class="form-check-input js-case-check" value="{{ c.pk }}" aria-label="Select {{ c.name }}"></td>{% endif %}
+        <td>{{ c.name }}{% if not c.is_active %} <span class="badge bg-secondary">inactive</span>{% endif %}</td>
+        <td><code>{{ c.endpoint.method }} {{ c.endpoint.path }}</code><div class="small text-muted">{{ c.environment.name }}{% if c.endpoint.requires_odoo_deployment %} · needs Odoo deploy{% endif %}</div></td>
+        <td>{{ c.test_user.employee_code|default:"probe identity" }}</td>
+        <td>{{ c.last_run_at|date:"Y-m-d H:i"|default:"—" }}</td>
+        <td>{% if c.last_result %}
+          {% if c.last_result.ok %}<span class="badge bg-success">passed</span>{% else %}<span class="badge bg-danger">{{ c.last_result.error_kind }}</span>{% endif %}
+          <div class="small text-muted">HTTP {{ c.last_result.status_code|default:"—" }} · {{ c.last_result.latency_ms|default:"—" }} ms</div>
+          {% if c.last_result.response_excerpt %}<details><summary class="small">response</summary><pre class="small bg-light p-2 mt-1" style="max-width:480px; white-space:pre-wrap;">{{ c.last_result.response_excerpt }}</pre></details>{% endif %}
+          {% else %}<span class="text-muted">not run yet</span>{% endif %}</td>
+        <td class="text-end text-nowrap">
+          {% if can_run %}<button type="button" class="btn btn-sm btn-success js-run-case" data-url="/api/api-tests/{{ c.pk }}/run/" data-name="{{ c.name }}"><i class="bi bi-play"></i> Run</button>{% endif %}
+          <a class="btn btn-sm btn-outline-primary" href="{% url 'api-test-case-edit' c.pk %}"><i class="bi bi-pencil"></i></a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="text-center text-muted py-4">No API test cases yet. Create one bound to an active registry endpoint.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+
+  {% if is_paginated %}
+  <nav class="mt-3"><ul class="pagination mb-0">
+    {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ search_query|urlencode }}&environment={{ selected_environment }}&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+    {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?q={{ search_query|urlencode }}&environment={{ selected_environment }}&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+  </ul></nav>
+  {% endif %}
+</div></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var checks = document.querySelectorAll(".js-case-check");
+  var counter = document.getElementById("selectedCount");
+  function selectedIds() {
+    return Array.prototype.slice.call(checks).filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+  }
+  function refreshCount() { if (counter) counter.textContent = selectedIds().length; }
+  checks.forEach(function (c) { c.addEventListener("change", refreshCount); });
+  refreshCount();
+
+  document.querySelectorAll(".js-run-case").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      btn.disabled = true;
+      window.apiFetch(btn.getAttribute("data-url"), {method: "POST", body: JSON.stringify({})})
+        .then(function (payload) {
+          var r = payload.data;
+          window.showToast(r.ok ? "Passed" : "Failed", btn.getAttribute("data-name") + " — HTTP " + r.status_code + ", " + r.latency_ms + " ms", r.ok ? "success" : "danger");
+          setTimeout(function () { window.location.reload(); }, 700);
+        }).catch(function () { btn.disabled = false; });
+    });
+  });
+
+  var bulkBtn = document.getElementById("runBulkBtn");
+  if (bulkBtn) {
+    bulkBtn.addEventListener("click", function () {
+      var ids = selectedIds();
+      if (!ids.length) { window.showToast("Nothing selected", "Tick at least one test case.", "warning"); return; }
+      bulkBtn.disabled = true;
+      window.apiFetch("/api/api-tests/run-bulk/", {method: "POST", body: JSON.stringify({case_ids: ids, concurrency: 3})})
+        .then(function (payload) {
+          window.showToast("Bulk run done", payload.message, "success");
+          setTimeout(function () { window.location.reload(); }, 700);
+        }).catch(function () { bulkBtn.disabled = false; });
+    });
+  }
+})();
+</script>
+{% endblock %}

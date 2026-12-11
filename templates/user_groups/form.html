@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name|default:"New User Group" }} · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title=group.name|default:"New User Group" subtitle="Members are picked on the group page after saving." %}
+<div class="card shadow-sm"><div class="card-body">
+<form method="post" class="js-loading-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-md-6"><label for="id_environment" class="form-label">Environment <span class="text-danger">*</span></label>{{ form.environment }}{{ form.environment.errors }}</div>
+    <div class="col-md-6"><label for="id_name" class="form-label">Group name <span class="text-danger">*</span></label>{{ form.name }}{{ form.name.errors }}</div>
+    <div class="col-md-6"><label for="id_modules" class="form-label">Modules</label>{{ form.modules }}{{ form.modules.errors }}<div class="form-text">Comma-separated, e.g. HRMS</div></div>
+    <div class="col-md-6 d-flex align-items-end pb-2"><div class="form-check">{{ form.is_active }} <label class="form-check-label" for="id_is_active">Active</label></div></div>
+    <div class="col-12"><label for="id_description" class="form-label">Description</label>{{ form.description }}{{ form.description.errors }}</div>
+  </div>
+  <div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-save"></i> Save Group</button>
+    <a href="{% url 'user-group-list' %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+</div></div>
+{% endblock %}

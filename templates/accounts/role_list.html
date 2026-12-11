@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Roles &amp; Permissions · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="Roles & Permissions" subtitle="Source: modules/accounts/permissions_catalog.py, synced by `seed_roles`. Super Admin effectively has all permissions." %}
+
+<div class="row g-3">
+{% for role in roles %}
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <h2 class="h6 mb-0">{{ role.name }}</h2>
+          <div class="small text-muted">{{ role.slug }} · {{ role.users.count }} user(s)</div>
+        </div>
+        {% if role.is_system %}<span class="badge bg-secondary">system role</span>{% endif %}
+      </div>
+      <p class="small mt-2 mb-2">{{ role.description }}</p>
+      <div>
+        {% for perm in role.permissions.all %}<span class="badge text-bg-light border me-1 mb-1">{{ perm.codename }}</span>
+        {% empty %}<span class="text-muted small">No permissions</span>{% endfor %}
+      </div>
+    </div></div>
+  </div>
+{% empty %}
+  <div class="col-12"><div class="alert alert-warning mb-0">No roles seeded yet — run <code>python manage.py seed_roles</code>.</div></div>
+{% endfor %}
+</div>
+{% endblock %}

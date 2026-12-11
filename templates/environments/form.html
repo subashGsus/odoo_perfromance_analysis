@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ environment|yesno:"Edit Environment,New Environment" }} · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title=environment.name|default:"New Environment" subtitle="Connection defaults live in odoo_connection/ (.env); per-environment values here override them." %}
+<div class="card shadow-sm"><div class="card-body">
+<form method="post" class="js-loading-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-md-6"><label for="id_name" class="form-label">Name <span class="text-danger">*</span></label>{{ form.name }}{{ form.name.errors }}</div>
+    <div class="col-md-6"><label for="id_project" class="form-label">Project</label>{{ form.project }}{{ form.project.errors }}</div>
+    <div class="col-md-12"><label for="id_base_url" class="form-label">Base URL <span class="text-danger">*</span></label>{{ form.base_url }}{{ form.base_url.errors }}<div class="form-text">Local: http://localhost:8023 · Later odoo.sh: https://your-project.odoo.sh (no code change)</div></div>
+    <div class="col-md-4"><label for="id_env_type" class="form-label">Type</label>{{ form.env_type }}{{ form.env_type.errors }}</div>
+    <div class="col-md-4"><label for="id_odoo_version" class="form-label">Odoo version</label>{{ form.odoo_version }}{{ form.odoo_version.errors }}</div>
+    <div class="col-md-4"><label for="id_edition" class="form-label">Edition</label>{{ form.edition }}{{ form.edition.errors }}</div>
+    <div class="col-md-4"><label for="id_db_name" class="form-label">DB name</label>{{ form.db_name }}{{ form.db_name.errors }}</div>
+    <div class="col-md-4"><label for="id_default_auth_type" class="form-label">Default auth type</label>{{ form.default_auth_type }}{{ form.default_auth_type.errors }}</div>
+    <div class="col-md-4 d-flex align-items-end"><div class="form-check">{{ form.is_active }} <label class="form-check-label" for="id_is_active">Active</label></div></div>
+    <div class="col-12"><label for="id_notes" class="form-label">Notes</label>{{ form.notes }}{{ form.notes.errors }}</div>
+  </div>
+  <div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary js-submit-btn"><i class="bi bi-save"></i> Save Environment</button>
+    <a href="{% url 'environment-list' %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+</div></div>
+{% endblock %}

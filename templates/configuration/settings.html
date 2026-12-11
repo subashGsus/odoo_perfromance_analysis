@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Platform Settings · Odoo Performance Platform{% endblock %}
+{% block content %}
+{% include "components/_page_header.html" with title="Platform Settings" subtitle="Effective configuration from environment variables (single source of truth). Secrets are never shown. Change values in .env / odoo_connection/ and restart services." %}
+
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-header bg-white">Safety limits</div><div class="card-body">
+    <table class="table table-sm mb-0"><tbody>
+      <tr><th style="width:55%">Allow production writes</th><td>{{ snapshot.limits.allow_production_writes|yesno:"Yes,No" }}</td></tr>
+      <tr><th>Max test users (VU)</th><td>{{ snapshot.limits.max_test_users }}</td></tr>
+      <tr><th>Max duration (s)</th><td>{{ snapshot.limits.max_duration_seconds }}</td></tr>
+      <tr><th>Max concurrent executions</th><td>{{ snapshot.limits.max_concurrent_executions }}</td></tr>
+      <tr><th>Playwright max browsers</th><td>{{ snapshot.limits.playwright_max_browsers }}</td></tr>
+      <tr><th>Raw event retention (days)</th><td>{{ snapshot.limits.raw_event_retention_days }}</td></tr>
+      <tr><th>Request timeout (s)</th><td>{{ snapshot.limits.request_timeout_seconds }}</td></tr>
+    </tbody></table>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-header bg-white">Odoo connection defaults (odoo_connection/)</div><div class="card-body">
+    <table class="table table-sm mb-0"><tbody>
+      <tr><th style="width:55%">Base URL</th><td class="text-break">{{ snapshot.odoo_connection_defaults.base_url }}</td></tr>
+      <tr><th>DB name</th><td>{{ snapshot.odoo_connection_defaults.db_name }}</td></tr>
+      <tr><th>Default auth type</th><td>{{ snapshot.odoo_connection_defaults.default_auth_type }}</td></tr>
+      <tr><th>Timeouts (connect/read)</th><td>{{ snapshot.odoo_connection_defaults.connect_timeout_seconds }}s / {{ snapshot.odoo_connection_defaults.read_timeout_seconds }}s</td></tr>
+      <tr><th>Verify TLS</th><td>{{ snapshot.odoo_connection_defaults.verify_tls|yesno:"Yes,No" }}</td></tr>
+      <tr><th>Note</th><td class="small">{{ snapshot.odoo_connection_defaults.note }}</td></tr>
+    </tbody></table>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card shadow-sm"><div class="card-header bg-white">Runtime</div><div class="card-body">
+    <table class="table table-sm mb-0"><tbody>
+      <tr><th style="width:55%">DEBUG</th><td>{{ snapshot.debug|yesno:"On,Off" }}</td></tr>
+      <tr><th>Celery always eager (local dev)</th><td>{{ snapshot.celery_always_eager|yesno:"On,Off" }}</td></tr>
+      <tr><th>Encryption key configured</th><td>{{ snapshot.encryption_configured|yesno:"Yes,No" }}</td></tr>
+      <tr><th>Email backend</th><td class="small">{{ snapshot.email_backend }}</td></tr>
+      <tr><th>Time zone</th><td>{{ snapshot.time_zone }}</td></tr>
+    </tbody></table>
+  </div></div></div>
+</div>
+{% endblock %}
